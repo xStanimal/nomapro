@@ -1580,7 +1580,7 @@ async function extractTextFromImageViaGemini(file) {
   }
   const base64Jpeg = await resizeImageToBase64(file, 1400, 0.82);
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiCfg.model || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(aiCfg.apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiCfg.model || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(aiCfg.apiKey)}`;
   const resp = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -1925,7 +1925,7 @@ function getAiConfig() {
 function openAiSettingsModal() {
   const cfg = getAiConfig();
   document.getElementById('geminiApiKeyInput').value = cfg.apiKey || '';
-  document.getElementById('geminiModelSelect').value = cfg.model || 'gemini-2.5-flash';
+  document.getElementById('geminiModelSelect').value = cfg.model || 'gemini-3.5-flash-lite';
   openModal('aiSettingsModal');
 }
 
@@ -2077,7 +2077,7 @@ async function runAiGeneration() {
   const { systemInstruction, contextText, course } = buildAiPromptPayload();
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiCfg.model || 'gemini-2.5-flash')}:generateContent?key=${encodeURIComponent(aiCfg.apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiCfg.model || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(aiCfg.apiKey)}`;
     const resp = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
