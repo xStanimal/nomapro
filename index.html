@@ -2,403 +2,86 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="NotenManager" />
-  <meta name="theme-color" content="#2563eb" />
-  <title>NotenManager Pro – E2E-Verschlüsselung &amp; Differenzierte Gewichtung</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NotenManager Pro – E2E-Noten, Wochenplaner & KI-Unterrichtsassistent</title>
+  <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    :root {
-      --bg: #f4f6fa;
-      --surface: #ffffff;
-      --surface-alt: #f8fafc;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --text-muted: #64748b;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --primary-soft: #eff6ff;
-      --success: #16a34a;
-      --success-soft: #dcfce7;
-      --warning: #d97706;
-      --warning-soft: #fef3c7;
-      --danger: #dc2626;
-      --danger-soft: #fee2e2;
-      --radius: 12px;
-      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.45;
-      min-height: 100vh;
-    }
-
-    header {
-      background: var(--surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 20px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      position: sticky;
-      top: 0;
-      z-index: 30;
-    }
-
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-icon {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: var(--primary); color: #fff;
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 18px;
-    }
-    .brand h1 { font-size: 17px; font-weight: 700; }
-    .brand span { font-size: 12px; color: var(--text-muted); display: block; }
-
-    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-
-    button, select, input, textarea { font-family: inherit; font-size: 13.5px; }
-
-    .btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 8px 13px; border-radius: 8px;
-      border: 1px solid var(--border); background: var(--surface);
-      color: var(--text); font-weight: 500; cursor: pointer;
-      transition: all 0.15s ease; white-space: nowrap;
-    }
-    .btn:hover { background: var(--surface-alt); border-color: #cbd5e1; }
-    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
-    .btn-success { background: var(--success); color: #fff; border-color: var(--success); }
-    .btn-danger { color: var(--danger); border-color: #fecaca; background: #fff; }
-    .btn-danger:hover { background: var(--danger-soft); }
-    .btn-sm { padding: 5px 9px; font-size: 12.5px; }
-    .btn-active-privacy { background: #1e293b; color: #fff; border-color: #1e293b; }
-
-    .save-status {
-      display: inline-flex; align-items: center; gap: 6px;
-      font-size: 12px; padding: 6px 11px; border-radius: 999px;
-      background: var(--surface-alt); color: var(--text-muted);
-      border: 1px solid var(--border); font-weight: 600;
-      cursor: pointer;
-    }
-    .save-status.synced { background: var(--success-soft); color: #166534; border-color: #bbf7d0; }
-    .save-status.syncing { background: var(--primary-soft); color: var(--primary-hover); border-color: #bfdbfe; }
-    .save-status.warn { background: var(--warning-soft); color: #92400e; border-color: #fde68a; }
-    .save-status.error { background: var(--danger-soft); color: #991b1b; border-color: #fecaca; }
-
-    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-
-    .container { max-width: 1380px; margin: 20px auto; padding: 0 16px 60px; }
-
-    .course-bar {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 14px 18px;
-      display: flex; flex-wrap: wrap; align-items: center;
-      justify-content: space-between; gap: 14px;
-      box-shadow: var(--shadow); margin-bottom: 16px;
-    }
-
-    .course-selector-group { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .course-select {
-      padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);
-      font-weight: 600; font-size: 15px; background: var(--surface-alt); min-width: 220px;
-    }
-
-    .course-stats { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-    .stat-pill {
-      background: var(--surface-alt); border: 1px solid var(--border);
-      border-radius: 8px; padding: 6px 12px; font-size: 12.5px;
-    }
-    .stat-pill strong { font-size: 14px; color: var(--primary); }
-
-    .filter-bar {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 10px 16px; margin-bottom: 16px;
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-    }
-    .filter-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .filter-pill {
-      padding: 4px 11px; border-radius: 999px; border: 1px solid var(--border);
-      background: var(--surface-alt); color: var(--text); font-size: 12.5px;
-      font-weight: 500; cursor: pointer;
-    }
-    .filter-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-
-    .categories-panel {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 14px 18px;
-      margin-bottom: 16px; box-shadow: var(--shadow);
-    }
-    .panel-header {
-      display: flex; flex-wrap: wrap; align-items: center;
-      justify-content: space-between; gap: 10px; margin-bottom: 10px;
-    }
-    .panel-title {
-      font-size: 13px; font-weight: 700; text-transform: uppercase;
-      letter-spacing: 0.04em; color: var(--text-muted);
-    }
-    .weight-warning { font-size: 12.5px; padding: 3px 10px; border-radius: 999px; font-weight: 600; }
-    .weight-ok { background: var(--success-soft); color: #166534; }
-    .weight-warn { background: var(--warning-soft); color: #92400e; }
-
-    .category-list { display: flex; flex-wrap: wrap; gap: 8px; }
-    .cat-chip {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--surface-alt); font-size: 13px;
-    }
-    .cat-dot { width: 10px; height: 10px; border-radius: 50%; }
-    .cat-weight {
-      font-weight: 700; background: #fff; padding: 1px 6px;
-      border-radius: 5px; border: 1px solid var(--border); font-size: 12px;
-    }
-
-    .table-card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
-    }
-    .table-toolbar {
-      padding: 12px 16px; border-bottom: 1px solid var(--border);
-      display: flex; flex-wrap: wrap; align-items: center;
-      justify-content: space-between; gap: 10px; background: var(--surface-alt);
-    }
-    .table-wrapper { overflow-x: auto; width: 100%; }
-    table { width: 100%; border-collapse: collapse; min-width: 720px; }
-    th, td {
-      border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
-      padding: 9px 10px; text-align: center; font-size: 13.5px;
-    }
-    th:last-child, td:last-child { border-right: none; }
-
-    th.sticky-col, td.sticky-col {
-      position: sticky; left: 0; background: var(--surface); z-index: 10;
-      text-align: left; min-width: 210px; max-width: 260px;
-      box-shadow: 2px 0 6px rgba(15, 23, 42, 0.04);
-    }
-    thead th.sticky-col { background: #f1f5f9; z-index: 15; }
-    thead th { background: #f1f5f9; font-weight: 600; color: var(--text); vertical-align: bottom; }
-
-    .th-cat-badge {
-      display: inline-block; font-size: 10.5px; font-weight: 700;
-      padding: 2px 6px; border-radius: 4px; color: #fff; margin-bottom: 4px;
-    }
-    .th-title { font-size: 13px; font-weight: 700; display: block; }
-    .th-meta { font-size: 11px; color: var(--text-muted); font-weight: 400; display: block; margin-top: 2px; }
-    .th-weight-pill {
-      display: inline-block; margin-top: 3px; padding: 1px 6px;
-      border-radius: 4px; background: #e2e8f0; color: #1e293b;
-      font-size: 10.5px; font-weight: 700;
-    }
-    .th-actions { margin-top: 4px; display: flex; justify-content: center; gap: 6px; }
-    .icon-btn {
-      background: none; border: none; cursor: pointer;
-      color: var(--text-muted); font-size: 13px; padding: 2px 5px; border-radius: 4px;
-    }
-    .icon-btn:hover { background: rgba(0,0,0,0.06); color: var(--text); }
-
-    .student-name-wrap {
-      display: inline-flex; align-items: center; gap: 6px;
-      cursor: pointer; padding: 3px 6px; border-radius: 6px;
-    }
-    .student-name-wrap:hover { background: var(--surface-alt); }
-    .stamm-badge {
-      font-size: 10.5px; font-weight: 700; padding: 1px 6px;
-      border-radius: 5px; flex-shrink: 0;
-    }
-
-    .grade-input {
-      width: 68px; padding: 6px; text-align: center;
-      border: 1px solid #cbd5e1; border-radius: 6px;
-      font-weight: 600; background: #fff;
-    }
-    .grade-input:focus {
-      outline: none; border-color: var(--primary);
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
-    }
-    .computed-grade { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; }
-
-    .cat-avg-col { background: #fafcff; font-weight: 600; color: #334155; }
-    .total-avg-col {
-      background: #eff6ff; font-weight: 700; font-size: 14.5px;
-      color: var(--primary-hover); min-width: 95px;
-    }
-    .grade-good { color: #15803d; }
-    .grade-mid { color: #b45309; }
-    .grade-bad { color: #b91c1c; }
-
-    tfoot td { background: #f8fafc; font-weight: 700; color: var(--text-muted); font-size: 12.5px; }
-
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
-      display: none; align-items: center; justify-content: center;
-      padding: 16px; z-index: 50;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: var(--surface); border-radius: 14px;
-      max-width: 580px; width: 100%; max-height: 92vh;
-      overflow-y: auto; padding: 22px; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.24);
-    }
-    .modal-header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
-    }
-    .modal-header h2 { font-size: 17px; }
-    .form-group { margin-bottom: 14px; }
-    .form-group label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
-    .form-control {
-      width: 100%; padding: 8px 11px; border: 1px solid #cbd5e1;
-      border-radius: 8px; font-size: 14px;
-    }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-    .modal-footer {
-      display: flex; justify-content: flex-end; gap: 8px;
-      margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--border);
-    }
-
-    .weight-presets {
-      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;
-    }
-    .preset-btn {
-      padding: 3px 8px; font-size: 11.5px; border-radius: 6px;
-      border: 1px solid var(--border); background: var(--surface-alt);
-      cursor: pointer; font-weight: 600;
-    }
-    .preset-btn:hover { background: var(--primary-soft); border-color: #93c5fd; color: var(--primary-hover); }
-
-    .sync-box {
-      padding: 13px; border-radius: 10px; margin-bottom: 14px;
-      border: 1px solid var(--border); background: var(--surface-alt);
-    }
-    .sync-box.cloud-active { background: #f0fdf4; border-color: #bbf7d0; }
-    .e2e-badge {
-      display: inline-flex; align-items: center; gap: 5px;
-      background: #dcfce7; color: #166534; border: 1px solid #86efac;
-      padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
-      margin-top: 6px;
-    }
-    .sync-error-msg {
-      background: var(--danger-soft); color: #991b1b;
-      padding: 8px 10px; border-radius: 8px; font-size: 12.5px;
-      margin-top: 8px; display: none;
-    }
-    .sql-code {
-      background: #0f172a; color: #e2e8f0; padding: 10px;
-      border-radius: 8px; font-family: monospace; font-size: 11.5px;
-      overflow-x: auto; margin-top: 8px; white-space: pre-wrap;
-    }
-
-    .snapshot-item {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 7px 10px; border: 1px solid var(--border);
-      border-radius: 8px; margin-bottom: 6px; background: var(--surface-alt); font-size: 12.5px;
-    }
-
-    .cat-edit-row {
-      display: grid; grid-template-columns: 28px 1fr 80px 32px;
-      gap: 8px; align-items: center; margin-bottom: 8px;
-    }
-
-    .toast {
-      position: fixed; bottom: 20px; right: 20px;
-      background: #0f172a; color: #fff; padding: 10px 16px;
-      border-radius: 10px; font-size: 13.5px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.22);
-      opacity: 0; transform: translateY(10px);
-      pointer-events: none; transition: all 0.2s ease; z-index: 100;
-    }
-    .toast.show { opacity: 1; transform: translateY(0); }
-
-    @media (max-width: 640px) {
-      .form-row { grid-template-columns: 1fr; }
-      header { padding: 10px 14px; }
-      .course-select { min-width: 170px; }
-    }
-  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 </head>
 <body>
 
-<header>
+<header class="no-print">
   <div class="brand">
     <div class="brand-icon">N</div>
     <div>
       <h1>NotenManager Pro</h1>
-      <span>E2E-Verschlüsselt &bull; Windows, iPad &amp; iPhone</span>
+      <span>E2E-Verschlüsselt &bull; Noten &amp; KI-Unterrichtsplaner</span>
     </div>
+  </div>
+
+  <div class="main-tabs">
+    <button id="tabBtnGrades" class="main-tab active" onclick="switchMainTab('grades')">📊 Notenrechner</button>
+    <button id="tabBtnPlanner" class="main-tab" onclick="switchMainTab('planner')">📅 Wochen- &amp; KI-Planer</button>
   </div>
 
   <div class="header-actions">
-    <div id="syncStatusPill" class="save-status" onclick="manualSyncNow()" title="Klicken, um sofort mit der Cloud abzugleichen">
+    <div id="syncStatusPill" class="save-status" onclick="manualSyncNow()" title="Klicken für sofortigen Cloud-Abgleich">
       <span class="status-dot"></span>
       <span id="syncStatusText">Lokal bereit</span>
     </div>
-
-    <button id="privacyToggleBtn" class="btn" onclick="togglePrivacyMode()">
-      👁️ Blickschutz: Aus
-    </button>
-
-    <button class="btn btn-primary" onclick="openSyncModal()">
-      🔐 Cloud &amp; Schlüssel
-    </button>
+    <button id="privacyToggleBtn" class="btn btn-sm" onclick="togglePrivacyMode()" title="Namen anonymisieren">👁️ Blickschutz: Aus</button>
+    <button class="btn btn-primary btn-sm" onclick="openSyncModal()">🔐 Cloud &amp; Schlüssel</button>
   </div>
 </header>
 
-<div class="container">
-  <div class="course-bar">
-    <div class="course-selector-group">
+<!-- ==================== ANSICHT 1: NOTENRECHNER ==================== -->
+<div id="gradesView" class="container">
+  <div class="card flex-between">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
       <select id="courseSelect" class="course-select" onchange="switchCourse(this.value)"></select>
-      <button class="btn btn-primary btn-sm" onclick="openCourseModal(false)">+ Neuer Kurs / Klasse</button>
-      <button class="btn btn-sm" onclick="openCourseModal(true)">⚙️ Kurs bearbeiten</button>
+      <button class="btn btn-primary btn-sm" onclick="openCourseModal(false)">+ Neuer Kurs</button>
+      <button class="btn btn-sm" onclick="openCourseModal(true)">⚙️ Kurs</button>
+      <button class="btn btn-sm" onclick="openEpochalCalcModal()">🙋 Epochalnote aus Stunden berechnen</button>
     </div>
-    <div class="course-stats" id="courseStats"></div>
+    <div style="display:flex; flex-wrap:wrap; gap:8px;" id="courseStats"></div>
   </div>
 
-  <div class="filter-bar" id="subClassBar" style="display:none;">
-    <div class="filter-pills" id="subClassPills"></div>
-    <div style="display:flex; align-items:center; gap:8px;">
-      <label for="sortSelect" style="font-size:12.5px; color:var(--text-muted); font-weight:600;">Sortierung:</label>
+  <div class="card flex-between" id="subClassBar" style="display:none; padding:9px 14px;">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;" id="subClassPills"></div>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <span style="font-size:12px; color:var(--muted); font-weight:600;">Sortierung:</span>
       <select id="sortSelect" class="btn btn-sm" onchange="changeSortMode(this.value)">
-        <option value="name">Alphabetisch (Name)</option>
-        <option value="subClass">Nach Stammklasse &amp; Name</option>
+        <option value="name">Alphabetisch (A–Z)</option>
+        <option value="subClass">Stammklasse &amp; Name</option>
       </select>
     </div>
   </div>
 
-  <div class="categories-panel">
-    <div class="panel-header">
-      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span class="panel-title">Notenkategorien &amp; Gesamtgewichtung</span>
-        <span id="weightBadge" class="weight-warning weight-ok">Summe: 100 %</span>
+  <div class="card">
+    <div class="flex-between" style="margin-bottom:9px;">
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <strong style="font-size:12.5px; text-transform:uppercase; color:var(--muted);">Notenkategorien &amp; Gewichtung</strong>
+        <span id="weightBadge" class="weight-badge weight-ok">Summe: 100 %</span>
       </div>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <div style="display:flex; gap:7px; flex-wrap:wrap;">
         <button class="btn btn-sm" onclick="openCategoriesModal()">⚖️ Hauptkategorien</button>
-        <button class="btn btn-primary btn-sm" onclick="openAssessmentModal(null)">+ Note / Vokabeltest anlegen</button>
+        <button class="btn btn-primary btn-sm" onclick="openAssessmentModal(null)">+ Note / Vokabeltest</button>
       </div>
     </div>
-    <div class="category-list" id="categoryList"></div>
+    <div style="display:flex; flex-wrap:wrap; gap:7px;" id="categoryList"></div>
   </div>
 
-  <div class="table-card">
-    <div class="table-toolbar">
-      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+  <div class="card" style="padding:0; overflow:hidden;">
+    <div class="flex-between" style="padding:10px 14px; background:var(--surface-alt); border-bottom:1px solid var(--border);">
+      <div style="display:flex; gap:7px; flex-wrap:wrap;">
         <button class="btn btn-sm" onclick="openAddStudentsModal()">+ Schüler hinzufügen</button>
         <button class="btn btn-sm" onclick="exportCourseCSV()">📄 CSV-Export</button>
       </div>
-      <span class="hint" style="margin:0;">Tipp: Klicke auf ✏️ bei einer Spalte, um z. B. Vokabeltests innerhalb von „Mündlich“ geringer zu gewichten.</span>
+      <span class="hint" style="margin:0;">Tipp: Klicke auf ✏️ in einer Spalte, um z. B. Vokabeltests innerhalb von „Mündlich“ geringer zu gewichten.</span>
     </div>
-
     <div class="table-wrapper">
-      <table id="gradeTable">
+      <table>
         <thead id="gradeTableHead"></thead>
         <tbody id="gradeTableBody"></tbody>
         <tfoot id="gradeTableFoot"></tfoot>
@@ -407,29 +90,35 @@
   </div>
 </div>
 
-<!-- MODAL: Course Create / Edit -->
+<!-- ==================== ANSICHT 2: WOCHEN- & KI-PLANER ==================== -->
+<div id="plannerView" class="container" style="display:none;">
+  <div class="card flex-between">
+    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:7px;">
+      <button class="btn btn-sm" onclick="shiftWeek(-1)">◀ Vorherige</button>
+      <span id="weekTitleBadge" style="font-weight:700; padding:5px 11px; background:var(--primary-s); color:var(--primary-h); border-radius:8px; font-size:13.5px;">KW</span>
+      <button class="btn btn-sm" onclick="jumpToCurrentWeek()">Heute</button>
+      <button class="btn btn-sm" onclick="shiftWeek(1)">Nächste ▶</button>
+      <select id="plannerCourseFilter" class="btn btn-sm" onchange="renderPlanner()"></select>
+      <input type="text" id="plannerTagFilter" class="form-control" style="width:140px; padding:5px 9px; font-size:12.5px;" placeholder="Filter #Tag/Thema" oninput="renderPlanner()" />
+    </div>
+    <div style="display:flex; flex-wrap:wrap; gap:7px;">
+      <button class="btn btn-sm" onclick="openTimetableModal()">⚙️ Stundenplan-Vorlage</button>
+      <button class="btn btn-sm" onclick="applyTimetableToWeek()">🗓️ Woche füllen</button>
+      <button class="btn btn-sm" onclick="openAiSettingsModal()">🔑 API-Key</button>
+      <button class="btn btn-purple btn-sm" onclick="openAiAssistantModal()">✨ KI-Assistent &amp; Editor</button>
+    </div>
+  </div>
+  <div class="week-grid" id="weekGrid"></div>
+</div>
+
+<!-- ==================== MODALS NOTENRECHNER ==================== -->
 <div class="modal-backdrop" id="courseModal">
   <div class="modal">
-    <div class="modal-header">
-      <h2 id="courseModalTitle">Neuen Kurs anlegen</h2>
-      <button class="icon-btn" onclick="closeModal('courseModal')">✕</button>
-    </div>
-    <div class="form-group">
-      <label>Kurs- / Klassenname</label>
-      <input type="text" id="courseNameInput" class="form-control" placeholder="z. B. Englisch 6a oder Kurs 6a/6b" />
-    </div>
+    <div class="modal-header"><h2 id="courseModalTitle">Kurs</h2><button class="icon-btn" onclick="closeModal('courseModal')">✕</button></div>
+    <div class="form-group"><label>Kurs- / Klassenname</label><input type="text" id="courseNameInput" class="form-control" placeholder="z. B. Englisch 6a/6b" /></div>
     <div class="form-row">
-      <div class="form-group">
-        <label>Schuljahr / Halbjahr</label>
-        <input type="text" id="courseTermInput" class="form-control" placeholder="z. B. 2026/27 – 1. Hj." />
-      </div>
-      <div class="form-group">
-        <label>Notensystem</label>
-        <select id="courseScaleInput" class="form-control">
-          <option value="1-6">Noten 1 bis 6 (inkl. + / - Tendenzen)</option>
-          <option value="0-15">Oberstufenpunkte (0 bis 15 Punkte)</option>
-        </select>
-      </div>
+      <div class="form-group"><label>Halbjahr</label><input type="text" id="courseTermInput" class="form-control" /></div>
+      <div class="form-group"><label>Notensystem</label><select id="courseScaleInput" class="form-control"><option value="1-6">Noten 1–6 (inkl. +/-)</option><option value="0-15">Punkte 0–15</option></select></div>
     </div>
     <div class="modal-footer">
       <button id="deleteCourseBtn" class="btn btn-danger" style="margin-right:auto; display:none;" onclick="deleteCurrentCourse()">Kurs löschen</button>
@@ -439,16 +128,11 @@
   </div>
 </div>
 
-<!-- MODAL: Categories -->
 <div class="modal-backdrop" id="categoriesModal">
   <div class="modal">
-    <div class="modal-header">
-      <h2>Hauptkategorien &amp; Gesamtgewichtung</h2>
-      <button class="icon-btn" onclick="closeModal('categoriesModal')">✕</button>
-    </div>
-    <p class="hint" style="margin-bottom:12px;">Lege hier die großen Bereiche fest (z. B. Schriftlich 50 %, Mündlich / Epochal 50 %). Einzelne Vokabeltests kannst du direkt beim Anlegen in die Kategorie „Mündlich“ einsortieren und dort individuell gewichten.</p>
+    <div class="modal-header"><h2>Hauptkategorien &amp; Gesamtgewichtung</h2><button class="icon-btn" onclick="closeModal('categoriesModal')">✕</button></div>
     <div id="categoriesEditorList"></div>
-    <button class="btn btn-sm" onclick="addCategoryRow()">+ Hauptkategorie hinzufügen</button>
+    <button class="btn btn-sm" onclick="addCategoryRow()">+ Hauptkategorie</button>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('categoriesModal')">Abbrechen</button>
       <button class="btn btn-primary" onclick="saveCategories()">Übernehmen</button>
@@ -456,54 +140,29 @@
   </div>
 </div>
 
-<!-- MODAL: Assessment (inkl. flexibler Unter-Gewichtung für Vokabeltests in Mündlich) -->
 <div class="modal-backdrop" id="assessmentModal">
   <div class="modal">
-    <div class="modal-header">
-      <h2 id="assessmentModalTitle">Neuer Leistungsnachweis / Vokabeltest</h2>
-      <button class="icon-btn" onclick="closeModal('assessmentModal')">✕</button>
-    </div>
-    <div class="form-group">
-      <label>Bezeichnung</label>
-      <input type="text" id="assTitleInput" class="form-control" placeholder="z. B. Vokabeltest Unit 1, Epochalnote 1. Quartal, Klassenarbeit 1" />
-    </div>
+    <div class="modal-header"><h2 id="assessmentModalTitle">Leistungsnachweis / Vokabeltest</h2><button class="icon-btn" onclick="closeModal('assessmentModal')">✕</button></div>
+    <div class="form-group"><label>Bezeichnung</label><input type="text" id="assTitleInput" class="form-control" placeholder="z. B. Vokabeltest Unit 1, Klassenarbeit 1" /></div>
     <div class="form-row">
+      <div class="form-group"><label>Hauptkategorie</label><select id="assCatInput" class="form-control" onchange="updateIntraWeightPreview()"></select></div>
       <div class="form-group">
-        <label>Zugehörige Hauptkategorie</label>
-        <select id="assCatInput" class="form-control" onchange="updateIntraWeightPreview()"></select>
-        <span class="hint">Vokabeltests z. B. in „Mündlich / Epochal“ einordnen.</span>
-      </div>
-      <div class="form-group">
-        <label>Gewichtungsfaktor in dieser Kategorie</label>
-        <input type="number" step="0.05" min="0.05" id="assWeightInput" class="form-control" value="1" oninput="updateIntraWeightPreview()" />
-        <div class="weight-presets">
-          <button type="button" class="preset-btn" onclick="setAssWeight(0.25)">0,25x (klein)</button>
-          <button type="button" class="preset-btn" onclick="setAssWeight(0.5)">0,5x (halb)</button>
-          <button type="button" class="preset-btn" onclick="setAssWeight(1)">1x (normal)</button>
-          <button type="button" class="preset-btn" onclick="setAssWeight(2)">2x (doppelt)</button>
+        <label>Gewichtung in dieser Kategorie</label>
+        <input type="number" step="0.05" min="0.05" id="assWeightInput" class="form-control" value="0.25" oninput="updateIntraWeightPreview()" />
+        <div style="display:flex; gap:4px; margin-top:5px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-xs" onclick="setAssWeight(0.25)">0,25x (Vokabeltest)</button>
+          <button type="button" class="btn btn-xs" onclick="setAssWeight(0.5)">0,5x (Kurztest)</button>
+          <button type="button" class="btn btn-xs" onclick="setAssWeight(1)">1x (Standard)</button>
+          <button type="button" class="btn btn-xs" onclick="setAssWeight(2)">2x (Doppelt)</button>
         </div>
       </div>
     </div>
-
-    <div id="intraWeightPreview" style="background:var(--primary-soft); border:1px solid #bfdbfe; color:#1e3a8a; padding:8px 11px; border-radius:8px; font-size:12.5px; margin-bottom:14px;"></div>
-
+    <div id="intraWeightPreview" style="background:var(--primary-s); padding:7px 10px; border-radius:7px; font-size:12px; color:#1e3a8a; margin-bottom:12px;"></div>
     <div class="form-row">
-      <div class="form-group">
-        <label>Datum</label>
-        <input type="date" id="assDateInput" class="form-control" />
-      </div>
-      <div class="form-group">
-        <label>Bewertungsart</label>
-        <select id="assModeInput" class="form-control" onchange="toggleMaxPointsField()">
-          <option value="direct">Direkte Noten- / Punkteeingabe</option>
-          <option value="points">Rohpunkte → Note automatisch berechnen</option>
-        </select>
-      </div>
+      <div class="form-group"><label>Datum</label><input type="date" id="assDateInput" class="form-control" /></div>
+      <div class="form-group"><label>Bewertungsart</label><select id="assModeInput" class="form-control" onchange="toggleMaxPointsField()"><option value="direct">Direkte Note / Punkte</option><option value="points">Rohpunkte → Note</option></select></div>
     </div>
-    <div class="form-group" id="maxPointsGroup" style="display:none;">
-      <label>Maximalpunktzahl</label>
-      <input type="number" min="1" step="0.5" id="assMaxPointsInput" class="form-control" value="20" />
-    </div>
+    <div class="form-group" id="maxPointsGroup" style="display:none;"><label>Maximalpunktzahl</label><input type="number" min="1" step="0.5" id="assMaxPointsInput" class="form-control" value="20" /></div>
     <div class="modal-footer">
       <button id="deleteAssBtn" class="btn btn-danger" style="margin-right:auto; display:none;" onclick="deleteEditingAssessment()">Spalte löschen</button>
       <button class="btn" onclick="closeModal('assessmentModal')">Abbrechen</button>
@@ -512,22 +171,11 @@
   </div>
 </div>
 
-<!-- MODAL: Add Students -->
 <div class="modal-backdrop" id="addStudentsModal">
   <div class="modal">
-    <div class="modal-header">
-      <h2>Schülerinnen &amp; Schüler hinzufügen</h2>
-      <button class="icon-btn" onclick="closeModal('addStudentsModal')">✕</button>
-    </div>
-    <div class="form-group">
-      <label>Standard-Stammklasse (optional)</label>
-      <input type="text" id="defaultSubClassInput" class="form-control" placeholder="z. B. 6a" />
-      <span class="hint">Oder direkt pro Zeile angeben: <code>Mustermann, Max (6a)</code></span>
-    </div>
-    <div class="form-group">
-      <label>Namen (eine Zeile pro Schüler)</label>
-      <textarea id="studentsTextarea" rows="7" class="form-control" placeholder="Mustermann, Max (6a)&#10;Beispiel, Lena (6b)&#10;Schmidt, Paul (6a)"></textarea>
-    </div>
+    <div class="modal-header"><h2>Schüler hinzufügen</h2><button class="icon-btn" onclick="closeModal('addStudentsModal')">✕</button></div>
+    <div class="form-group"><label>Standard-Stammklasse (optional, für Kursunterricht)</label><input type="text" id="defaultSubClassInput" class="form-control" placeholder="z. B. 6a" /></div>
+    <div class="form-group"><label>Namen (eine Zeile pro Schüler, z. B. Mustermann, Max (6a))</label><textarea id="studentsTextarea" rows="7" class="form-control"></textarea></div>
     <div class="modal-footer">
       <button class="btn" onclick="closeModal('addStudentsModal')">Abbrechen</button>
       <button class="btn btn-primary" onclick="saveAddedStudents()">Hinzufügen</button>
@@ -535,21 +183,11 @@
   </div>
 </div>
 
-<!-- MODAL: Edit Student -->
 <div class="modal-backdrop" id="editStudentModal">
   <div class="modal">
-    <div class="modal-header">
-      <h2>Schülerdaten bearbeiten</h2>
-      <button class="icon-btn" onclick="closeModal('editStudentModal')">✕</button>
-    </div>
-    <div class="form-group">
-      <label>Name</label>
-      <input type="text" id="editStudentNameInput" class="form-control" />
-    </div>
-    <div class="form-group">
-      <label>Stammklasse (optional)</label>
-      <input type="text" id="editStudentSubClassInput" class="form-control" placeholder="z. B. 6a" />
-    </div>
+    <div class="modal-header"><h2>Schüler bearbeiten</h2><button class="icon-btn" onclick="closeModal('editStudentModal')">✕</button></div>
+    <div class="form-group"><label>Name</label><input type="text" id="editStudentNameInput" class="form-control" /></div>
+    <div class="form-group"><label>Stammklasse</label><input type="text" id="editStudentSubClassInput" class="form-control" /></div>
     <div class="modal-footer">
       <button class="btn btn-danger" style="margin-right:auto;" onclick="deleteEditingStudent()">Entfernen</button>
       <button class="btn" onclick="closeModal('editStudentModal')">Abbrechen</button>
@@ -558,1421 +196,272 @@
   </div>
 </div>
 
-<!-- MODAL: Cloud-Sync & E2E Encryption -->
-<div class="modal-backdrop" id="syncModal">
-  <div class="modal">
-    <div class="modal-header">
-      <h2>🔐 Cloud-Sync &amp; Ende-zu-Ende-Verschlüsselung</h2>
-      <button class="icon-btn" onclick="closeModal('syncModal')">✕</button>
+<div class="modal-backdrop" id="epochalCalcModal">
+  <div class="modal modal-xl">
+    <div class="modal-header"><h2>🙋 Epochalnote aus Stunden-Mitarbeit auswerten</h2><button class="icon-btn" onclick="closeModal('epochalCalcModal')">✕</button></div>
+    <div class="form-row">
+      <div class="form-group"><label>Von Datum</label><input type="date" id="epFromDate" class="form-control" onchange="renderEpochalPreview()" /></div>
+      <div class="form-group"><label>Bis Datum</label><input type="date" id="epToDate" class="form-control" onchange="renderEpochalPreview()" /></div>
     </div>
-
-    <div id="cloudStatusBox" class="sync-box">
-      <div id="cloudUserInfo" style="font-size:13.5px; font-weight:600; margin-bottom:6px;">Nicht mit Supabase verbunden</div>
-      <div id="e2eStatusBadge" class="e2e-badge" style="display:none;">🛡️ AES-256 Ende-zu-Ende-Verschlüsselung aktiv</div>
-
-      <div id="cloudLoginForm" style="margin-top:10px;">
-        <div class="form-group">
-          <label>Supabase Project URL</label>
-          <input type="text" id="sbUrlInput" class="form-control" placeholder="https://xxxx.supabase.co" />
-        </div>
-        <div class="form-group">
-          <label>Publishable Key / Anon Public Key</label>
-          <input type="text" id="sbKeyInput" class="form-control" placeholder="sb_publishable_... oder eyJ..." />
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Deine E-Mail</label>
-            <input type="email" id="sbEmailInput" class="form-control" placeholder="name@beispiel.de" />
-          </div>
-          <div class="form-group">
-            <label>Supabase Login-Passwort</label>
-            <input type="password" id="sbPassInput" class="form-control" placeholder="Mind. 6 Zeichen" />
-          </div>
-        </div>
-        <div class="form-group" style="background:#eff6ff; padding:10px; border-radius:8px; border:1px solid #bfdbfe;">
-          <label style="color:#1e3a8a;">🔑 Geheimes Daten-Passwort (Master-Key für Klarnamen)</label>
-          <input type="password" id="e2ePassInput" class="form-control" placeholder="Eigenes Passwort (verlässt niemals dein Gerät)" />
-          <span class="hint" style="color:#1e40af;">Alle Namen &amp; Noten werden lokal mit diesem Schlüssel verschlüsselt, bevor sie an Supabase gesendet werden. Nutze auf allen Geräten dasselbe Daten-Passwort!</span>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary" onclick="cloudLogin()">Anmelden &amp; Entschlüsseln</button>
-          <button class="btn" onclick="cloudSignUp()">Neu registrieren</button>
-        </div>
-      </div>
-
-      <div id="cloudConnectedActions" style="display:none; flex-direction:column; gap:10px; margin-top:10px;">
-        <div class="form-group" style="margin-bottom:0; background:#fff; padding:9px; border-radius:8px; border:1px solid #cbd5e1;">
-          <label style="font-size:12px;">🔑 Aktives Daten-Passwort (Master-Key)</label>
-          <div style="display:flex; gap:6px;">
-            <input type="password" id="e2ePassConnectedInput" class="form-control" placeholder="Master-Key eingeben/ändern" />
-            <button class="btn btn-primary btn-sm" onclick="updateMasterKeyAndSync()">Übernehmen</button>
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn btn-primary btn-sm" onclick="forcePushToCloud()">⬆️ Verschlüsselt hochladen</button>
-          <button class="btn btn-sm" onclick="forcePullFromCloud()">⬇️ Aus Cloud laden</button>
-          <button class="btn btn-danger btn-sm" onclick="cloudLogout()">Abmelden</button>
-        </div>
-      </div>
-
-      <div id="cloudErrorBox" class="sync-error-msg"></div>
-    </div>
-
-    <div class="form-group">
-      <button class="btn btn-sm" onclick="toggleSqlBox()">📋 Datenbank-SQL anzeigen (falls Tabelle fehlt)</button>
-      <div id="sqlBoxWrapper" style="display:none;">
-        <div class="sql-code" id="sqlCodeText">drop table if exists public.notenmanager_data;
-create table public.notenmanager_data (
-  user_id uuid primary key references auth.users(id) on delete cascade,
-  data jsonb not null,
-  updated_at timestamptz default now()
-);
-alter table public.notenmanager_data enable row level security;
-create policy "Users manage own data" on public.notenmanager_data
-  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-grant usage on schema public to anon, authenticated;
-grant select, insert, update, delete on table public.notenmanager_data to authenticated;</div>
-        <button class="btn btn-sm" style="margin-top:6px;" onclick="copySqlCode()">SQL-Befehl kopieren</button>
-      </div>
-    </div>
-
-    <div class="form-group">
-      <strong style="font-size:13px; display:block; margin-bottom:6px;">Manuelle Backup-Datei (.json)</strong>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-sm" onclick="exportJSONBackup()">⬇️ Exportieren (.json)</button>
-        <label class="btn btn-sm" style="cursor:pointer;">
-          ⬆️ Importieren (.json)
-          <input type="file" accept=".json" style="display:none;" onchange="importJSONBackup(event)" />
-        </label>
-      </div>
-    </div>
-
-    <div class="form-group">
-      <strong style="font-size:13px; display:block; margin-bottom:6px;">Automatische Wiederherstellungspunkte (lokal)</strong>
-      <div id="snapshotsList"></div>
-    </div>
-
+    <div class="form-group"><label>Bezeichnung im Notenrechner</label><input type="text" id="epAssTitle" class="form-control" value="Epochalnote (Quartal)" /></div>
+    <div class="table-wrapper" style="max-height:320px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;" id="epochalPreviewTable"></div>
     <div class="modal-footer">
-      <button class="btn btn-primary" onclick="closeModal('syncModal')">Fertig</button>
+      <button class="btn" onclick="closeModal('epochalCalcModal')">Schließen</button>
+      <button class="btn btn-primary" onclick="transferEpochalToGrades()">📊 Als Note in den Kurs übernehmen</button>
     </div>
   </div>
 </div>
 
-<!-- MODAL: Unlock Prompt (falls Master-Key auf neuem Gerät eingegeben werden muss) -->
-<div class="modal-backdrop" id="unlockModal">
-  <div class="modal" style="max-width:440px;">
-    <div class="modal-header">
-      <h2>🔐 Verschlüsselte Cloud-Daten entsperren</h2>
-      <button class="icon-btn" onclick="closeModal('unlockModal')">✕</button>
+<!-- ==================== MODALS WOCHENPLANER & KI ==================== -->
+<div class="modal-backdrop" id="timetableModal">
+  <div class="modal">
+    <div class="modal-header"><h2>⚙️ Feste Stundenplan-Vorlage</h2><button class="icon-btn" onclick="closeModal('timetableModal')">✕</button></div>
+    <div class="form-row" style="grid-template-columns:1fr 1.3fr .9fr auto; align-items:end;">
+      <div class="form-group"><label>Tag</label><select id="ttDayInput" class="form-control"><option value="1">Montag</option><option value="2">Dienstag</option><option value="3">Mittwoch</option><option value="4">Donnerstag</option><option value="5">Freitag</option></select></div>
+      <div class="form-group"><label>Kurs</label><select id="ttCourseInput" class="form-control"></select></div>
+      <div class="form-group"><label>Stunde</label><input type="text" id="ttSlotInput" class="form-control" placeholder="3./4. Std." /></div>
+      <div class="form-group"><button class="btn btn-primary" onclick="addTimetableSlot()">+</button></div>
     </div>
-    <p style="font-size:13.5px; margin-bottom:12px;">In deiner Supabase-Cloud liegen verschlüsselte Daten. Bitte gib dein geheimes <strong>Daten-Passwort (Master-Key)</strong> ein, um die Klarnamen und Noten auf diesem Gerät zu entschlüsseln:</p>
+    <div id="timetableList"></div>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('timetableModal')">Fertig</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="lessonModal">
+  <div class="modal modal-xl">
+    <div class="modal-header"><h2 id="lessonModalTitle">Stunde bearbeiten</h2><button class="icon-btn" onclick="closeModal('lessonModal')">✕</button></div>
+    <div class="form-row" style="grid-template-columns:1.2fr 1fr .8fr .9fr;">
+      <div class="form-group"><label>Kurs</label><select id="lesCourseInput" class="form-control" onchange="renderLessonParticipationList()"></select></div>
+      <div class="form-group"><label>Datum</label><input type="date" id="lesDateInput" class="form-control" /></div>
+      <div class="form-group"><label>Stunde</label><input type="text" id="lesSlotInput" class="form-control" placeholder="3./4. Std." /></div>
+      <div class="form-group"><label>Status</label><select id="lesStatusInput" class="form-control"><option value="planned">Geplant</option><option value="done">Gehalten</option><option value="cancelled">Ausgefallen</option></select></div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group"><label>Stundenthema</label><input type="text" id="lesTopicInput" class="form-control" placeholder="z. B. Simple Past &amp; Unregelmäßige Verben" /></div>
+      <div class="form-group"><label>Themen-Tags</label><input type="text" id="lesTagsInput" class="form-control" placeholder="#SimplePast, #Unit2" /></div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group"><label>📖 Lehrwerk &amp; Seiten / Aufgaben</label><input type="text" id="lesBookInput" class="form-control" placeholder="z. B. Access 2, S. 38 Nr. 1–3; WB S. 24" /></div>
+      <div class="form-group"><label>🔗 Cloud-Link zum Original-PDF (optional)</label><input type="url" id="lesLinkInput" class="form-control" placeholder="https://drive.google.com/..." /></div>
+    </div>
+
     <div class="form-group">
-      <input type="password" id="unlockKeyInput" class="form-control" placeholder="Dein geheimes Daten-Passwort" onkeydown="if(event.key==='Enter') submitUnlockKey()" />
+      <label>📝 Verlaufsplan / Inhalt / Tafelbild</label>
+      <textarea id="lesContentInput" rows="4" class="form-control" placeholder="Einstieg, Erarbeitung, Sicherung..."></textarea>
     </div>
-    <div id="unlockErrorMsg" class="sync-error-msg"></div>
+
+    <div class="form-row">
+      <div class="form-group"><label>➡️ Übergabe / Merkzettel für nächste Stunde</label><input type="text" id="lesHandoverInput" class="form-control" placeholder="Was blieb liegen? Was im Test abfragen?" /></div>
+      <div class="form-group"><label>💭 Reflexion / Notiz an mich</label><input type="text" id="lesReflectionInput" class="form-control" placeholder="Hat gut geklappt / nächstes Jahr anpassen..." /></div>
+    </div>
+
+    <div class="form-group" style="background:var(--surface-alt); padding:11px; border-radius:10px; border:1px solid var(--border);">
+      <label>📎 Buchseite (Foto), PDF oder Word-Arbeitsblatt für KI hinterlegen (datensparend)</label>
+      <label class="upload-zone">
+        📤 Hier tippen, um PDF, Word (.docx), Text oder abfotografierte Buchseite auszuwählen
+        <input type="file" multiple accept=".pdf,.docx,.txt,image/*" style="display:none;" onchange="handleMaterialUpload(event)" />
+      </label>
+      <div id="lesAttachmentsList" style="display:flex; flex-direction:column; gap:5px; margin-top:8px;"></div>
+    </div>
+
+    <div class="form-group" style="background:var(--surface-alt); padding:10px; border-radius:10px; border:1px solid var(--border);">
+      <label>☑️ Klassenbuch-Checkliste (Hausaufgaben / Organisatorisches)</label>
+      <div style="display:flex; gap:6px; margin-bottom:6px;">
+        <input type="text" id="newCheckItemInput" class="form-control" placeholder="z. B. Hausaufgabe kontrollieren..." onkeydown="if(event.key==='Enter'){event.preventDefault(); addLessonCheckItem();}" />
+        <button type="button" class="btn btn-sm" onclick="addLessonCheckItem()">+</button>
+      </div>
+      <div id="lesChecklistContainer"></div>
+    </div>
+
+    <div class="form-group" style="background:var(--surface-alt); padding:11px; border-radius:10px; border:1px solid var(--border);">
+      <div class="flex-between" style="margin-bottom:8px;">
+        <label style="margin:0;">🙋 Mündliche Mitarbeit &amp; Beobachtungen in dieser Stunde</label>
+        <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+          <select id="lesPartModeSelect" class="btn btn-xs" onchange="changeLessonPartMode(this.value)">
+            <option value="symbols">Symbole (++ / + / o / - / --)</option>
+            <option value="grades">Direkte Noten (1+ bis 6)</option>
+            <option value="points">Punkte (0–15)</option>
+            <option value="notes">Nur Kurznotizen</option>
+          </select>
+          <button type="button" class="btn btn-xs btn-primary" onclick="pushLessonParticipationToGrades()">📊 Als Einzelnote übernehmen</button>
+        </div>
+      </div>
+      <div id="lesParticipationContainer" style="max-height:240px; overflow-y:auto; background:#fff; border:1px solid var(--border); border-radius:8px;"></div>
+    </div>
+
     <div class="modal-footer">
-      <button class="btn" onclick="closeModal('unlockModal')">Abbrechen</button>
-      <button class="btn btn-primary" onclick="submitUnlockKey()">Entschlüsseln</button>
+      <button id="deleteLessonBtn" class="btn btn-danger" style="margin-right:auto; display:none;" onclick="deleteEditingLesson()">Löschen</button>
+      <button id="shiftLessonBtn" class="btn btn-sm" style="display:none;" onclick="shiftEditingLesson()">⏭️ Stunde schieben</button>
+      <button class="btn btn-purple btn-sm" onclick="openAiFromCurrentLesson()">✨ KI-Material / Folgestunde</button>
+      <button class="btn" onclick="closeModal('lessonModal')">Abbrechen</button>
+      <button class="btn btn-primary" onclick="saveLesson(true)">Speichern</button>
     </div>
+  </div>
+</div>
+
+<!-- KI-Assistent & A4 Live-Editor -->
+<div class="modal-backdrop" id="aiAssistantModal">
+  <div class="modal modal-xl">
+    <div class="modal-header no-print"><h2>✨ KI-Unterrichtsassistent &amp; Live-Arbeitsblatt-Editor</h2><button class="icon-btn" onclick="closeModal('aiAssistantModal')">✕</button></div>
+
+    <div class="no-print" style="background:var(--purple-s); border:1px solid #d8b4fe; padding:12px; border-radius:10px; margin-bottom:12px;">
+      <div class="form-row">
+        <div class="form-group">
+          <label>1. Kurs auswählen</label>
+          <select id="aiCourseSelect" class="form-control" onchange="renderAiContextLessons()"></select>
+        </div>
+        <div class="form-group">
+          <label>2. Was soll erstellt werden?</label>
+          <select id="aiPresetType" class="form-control">
+            <option value="worksheet">Übungs- &amp; Arbeitsblatt (inkl. Lösungen)</option>
+            <option value="diff_worksheet">Differenziertes Arbeitsblatt (Basis + ★-Aufgabe)</option>
+            <option value="test">10–15 Min. Vokabel- / Grammatik- / Wissenstest</option>
+            <option value="exam">Klassenarbeit (AFB I–III) + Erwartungshorizont</option>
+            <option value="full_lesson">Komplette nächste Unterrichtsstunde planen</option>
+            <option value="lesson_phase">Einzelne Stundenphase (Einstieg / Erarbeitung / Sicherung)</option>
+            <option value="vocab_box">Vokabel- &amp; Merkkasten / Tafelbild-Gerüst</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>3. Stunden &amp; Materialien als KI-Gedächtnis einbeziehen:</label>
+        <div id="aiContextLessonsList" style="max-height:125px; overflow-y:auto; background:#fff; padding:7px; border-radius:8px; border:1px solid #d8b4fe; display:flex; flex-direction:column; gap:4px;"></div>
+      </div>
+
+      <div class="form-group">
+        <label>4. Freier Auftrag / Besonderer Fokus (optional)</label>
+        <textarea id="aiCustomPrompt" rows="2" class="form-control" placeholder="z. B. Erstelle ein Arbeitsblatt mit Lückentext und kurzer Schreibaufgabe zu den unregelmäßigen Verben."></textarea>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:7px; align-items:center;">
+        <button id="aiGenerateBtn" class="btn btn-purple" onclick="runAiGeneration()">✨ Mit Gemini generieren</button>
+        <button class="btn btn-sm" onclick="copySmartPromptFallback()">📋 Prompt kopieren (ohne API-Key)</button>
+        <button class="btn btn-sm" onclick="createBlankWorksheet()">📄 Leeres Blatt</button>
+      </div>
+      <div id="aiStatusBanner" style="margin-top:7px; font-size:12.5px; color:var(--purple); font-weight:600; display:none;"></div>
+    </div>
+
+    <div class="editor-toolbar no-print">
+      <strong style="font-size:12px;">Editor:</strong>
+      <button class="btn btn-xs" onclick="execEditorCmd('bold')"><b>Fett</b></button>
+      <button class="btn btn-xs" onclick="execEditorCmd('italic')"><i>Kursiv</i></button>
+      <button class="btn btn-xs" onclick="execEditorCmd('underline')"><u>Unterstr.</u></button>
+      <button class="btn btn-xs" onclick="insertWritingLines(3)">+ 3 Schreiblinien</button>
+      <button class="btn btn-xs" onclick="insertWritingLines(1)">+ 1 Linie</button>
+      <button class="btn btn-xs" onclick="insertGridBox()">+ Karo-Feld</button>
+      <button class="btn btn-xs" onclick="insertBlankInline()">+ Lücke (___)</button>
+      <button class="btn btn-xs" onclick="addWorksheetBlock()">+ Aufgabenkasten</button>
+      <button id="toggleSolBtn" class="btn btn-xs btn-success" onclick="toggleSolutionsView()">👁️ Lösungen: Sichtbar</button>
+      <button class="btn btn-xs" onclick="differentiateCurrentSheet()">🪄 KI-Differenzierung</button>
+    </div>
+
+    <div id="printArea" class="a4-sheet">
+      <div class="a4-header-box">
+        <div>
+          <div id="wsHeaderSubject" contenteditable="true" style="font-size:12px; font-weight:700; color:#475569; text-transform:uppercase;">Fach / Kurs</div>
+          <h2 id="wsHeaderTitle" contenteditable="true" style="font-size:20px; font-weight:800; outline:none;">Arbeitsblatt / Titel</h2>
+        </div>
+        <div style="text-align:right; font-size:12.5px;">
+          <div id="wsHeaderPoints" contenteditable="true" style="font-weight:700;">Punkte: ____ / ____</div>
+          <div id="wsHeaderGrade" contenteditable="true">Note: ________</div>
+        </div>
+      </div>
+      <div class="a4-meta-grid">
+        <div><strong>Name:</strong> ___________________________</div>
+        <div><strong>Klasse:</strong> <span id="wsMetaClass" contenteditable="true">______</span></div>
+        <div><strong>Datum:</strong> <span id="wsMetaDate" contenteditable="true">__________</span></div>
+      </div>
+      <div id="wsBlocksContainer" class="ws-blocks-grid"></div>
+    </div>
+
+    <div class="modal-footer no-print">
+      <button class="btn btn-sm" onclick="saveWorksheetToLesson()">💾 An Stunde speichern</button>
+      <button class="btn btn-sm" onclick="createAssessmentFromWorksheet()">📊 Als Notenspalte übernehmen</button>
+      <button class="btn btn-sm" onclick="exportWorksheetDoc()">📝 Word (.doc)</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Als A4-PDF drucken</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="aiSettingsModal">
+  <div class="modal">
+    <div class="modal-header"><h2>🔑 Gemini API Einstellungen (Kostenlos)</h2><button class="icon-btn" onclick="closeModal('aiSettingsModal')">✕</button></div>
+    <p class="hint" style="margin-bottom:10px;">Kostenlosen Key auf <strong>aistudio.google.com</strong> holen (ohne Kreditkarte). Wird nur lokal im Browser gespeichert.</p>
+    <div class="form-group"><label>Google AI Studio API-Key</label><input type="password" id="geminiApiKeyInput" class="form-control" placeholder="AIzaSy..." /></div>
+    <div class="form-group"><label>Modell</label><select id="geminiModelSelect" class="form-control"><option value="gemini-2.5-flash">Gemini 2.5 Flash (Schnell &amp; Vision)</option><option value="gemini-2.5-pro">Gemini 2.5 Pro (Tiefere Didaktik)</option><option value="gemini-2.0-flash">Gemini 2.0 Flash</option></select></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('aiSettingsModal')">Abbrechen</button><button class="btn btn-primary" onclick="saveAiSettings()">Speichern</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="viewAttachmentModal">
+  <div class="modal">
+    <div class="modal-header"><h2 id="viewAttTitle">Material-Text</h2><button class="icon-btn" onclick="closeModal('viewAttachmentModal')">✕</button></div>
+    <textarea id="viewAttText" rows="12" class="form-control"></textarea>
+    <div class="modal-footer">
+      <button class="btn btn-danger" style="margin-right:auto;" onclick="deleteViewingAttachment()">Entfernen</button>
+      <button class="btn" onclick="closeModal('viewAttachmentModal')">Schließen</button>
+      <button class="btn btn-primary" onclick="saveViewingAttachment()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cloud & E2E Modal -->
+<div class="modal-backdrop" id="syncModal">
+  <div class="modal">
+    <div class="modal-header"><h2>🔐 Cloud-Sync &amp; E2E-Verschlüsselung</h2><button class="icon-btn" onclick="closeModal('syncModal')">✕</button></div>
+    <div id="cloudStatusBox" class="sync-box">
+      <div id="cloudUserInfo" style="font-size:13.5px; font-weight:600; margin-bottom:5px;">Nicht verbunden</div>
+      <div id="e2eStatusBadge" style="display:none; font-size:11.5px; font-weight:700; color:#166534;">🛡️ AES-256 E2E-Verschlüsselung aktiv</div>
+      <div id="cloudLoginForm" style="margin-top:9px;">
+        <div class="form-group"><label>Supabase Project URL</label><input type="text" id="sbUrlInput" class="form-control" /></div>
+        <div class="form-group"><label>Publishable / Anon Public Key</label><input type="text" id="sbKeyInput" class="form-control" /></div>
+        <div class="form-row">
+          <div class="form-group"><label>E-Mail</label><input type="email" id="sbEmailInput" class="form-control" /></div>
+          <div class="form-group"><label>Login-Passwort</label><input type="password" id="sbPassInput" class="form-control" /></div>
+        </div>
+        <div class="form-group"><label>🔑 Geheimes Daten-Passwort (Master-Key)</label><input type="password" id="e2ePassInput" class="form-control" /></div>
+        <div style="display:flex; gap:7px;"><button class="btn btn-primary" onclick="cloudLogin()">Anmelden</button><button class="btn" onclick="cloudSignUp()">Registrieren</button></div>
+      </div>
+      <div id="cloudConnectedActions" style="display:none; flex-direction:column; gap:8px; margin-top:8px;">
+        <div style="display:flex; gap:6px;"><input type="password" id="e2ePassConnectedInput" class="form-control" placeholder="Master-Key" /><button class="btn btn-primary btn-sm" onclick="updateMasterKeyAndSync()">Übernehmen</button></div>
+        <div style="display:flex; gap:7px; flex-wrap:wrap;"><button class="btn btn-primary btn-sm" onclick="forcePushToCloud()">⬆️ Hochladen</button><button class="btn btn-sm" onclick="forcePullFromCloud()">⬇️ Laden</button><button class="btn btn-danger btn-sm" onclick="cloudLogout()">Abmelden</button></div>
+      </div>
+      <div id="cloudErrorBox" class="sync-error-msg"></div>
+    </div>
+    <div class="form-group">
+      <button class="btn btn-sm" onclick="toggleSqlBox()">📋 Datenbank-SQL anzeigen</button>
+      <div id="sqlBoxWrapper" style="display:none;">
+        <div class="sql-code" id="sqlCodeText">drop table if exists public.notenmanager_data;
+create table public.notenmanager_data (user_id uuid primary key references auth.users(id) on delete cascade, data jsonb not null, updated_at timestamptz default now());
+alter table public.notenmanager_data enable row level security;
+create policy "Users manage own data" on public.notenmanager_data for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on table public.notenmanager_data to authenticated;</div>
+        <button class="btn btn-sm" style="margin-top:5px;" onclick="copySqlCode()">Kopieren</button>
+      </div>
+    </div>
+    <div class="form-group">
+      <div style="display:flex; gap:7px;"><button class="btn btn-sm" onclick="exportJSONBackup()">⬇️ Backup (.json)</button><label class="btn btn-sm" style="cursor:pointer;">⬆️ Import (.json)<input type="file" accept=".json" style="display:none;" onchange="importJSONBackup(event)" /></label></div>
+    </div>
+    <div id="snapshotsList"></div>
+    <div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('syncModal')">Fertig</button></div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="unlockModal">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-header"><h2>🔐 Daten entsperren</h2><button class="icon-btn" onclick="closeModal('unlockModal')">✕</button></div>
+    <div class="form-group"><label>Geheimes Daten-Passwort (Master-Key)</label><input type="password" id="unlockKeyInput" class="form-control" onkeydown="if(event.key==='Enter') submitUnlockKey()" /></div>
+    <div id="unlockErrorMsg" class="sync-error-msg"></div>
+    <div class="modal-footer"><button class="btn" onclick="closeModal('unlockModal')">Abbrechen</button><button class="btn btn-primary" onclick="submitUnlockKey()">Entschlüsseln</button></div>
   </div>
 </div>
 
 <div id="toast" class="toast"></div>
 
-<script>
-  const STORAGE_KEY = 'notenmanager_pro_v2';
-  const LEGACY_KEY = 'notenmanager_pro_v1';
-  const SNAPSHOTS_KEY = 'notenmanager_pro_snapshots_v2';
-  const SB_CONFIG_KEY = 'notenmanager_sb_config_v2';
-  const TABLE_NAME = 'notenmanager_data';
-
-  const CAT_COLORS = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#0891b2', '#e11d48'];
-  const SUBCLASS_STYLES = [
-    { bg: '#dbeafe', fg: '#1e40af' },
-    { bg: '#fce7f3', fg: '#9d174d' },
-    { bg: '#dcfce7', fg: '#166534' },
-    { bg: '#fef3c7', fg: '#92400e' },
-    { bg: '#f3e8ff', fg: '#6b21a8' }
-  ];
-
-  let state = {
-    activeCourseId: null,
-    privacyMode: false,
-    subClassFilter: 'ALL',
-    sortMode: 'name',
-    updatedAt: 0,
-    courses: []
-  };
-
-  let supabaseClient = null;
-  let currentUser = null;
-  let masterKey = '';
-  let pendingEncryptedPayload = null;
-  let pushTimer = null;
-  let isSyncing = false;
-  let lastSnapshotTime = 0;
-
-  let editingCourse = false;
-  let editingAssessmentId = null;
-  let editingStudentId = null;
-
-  function uid(prefix = 'id') {
-    return prefix + '_' + Math.random().toString(36).slice(2, 9);
-  }
-
-  /* =========================================================
-     CLIENT-SEITIGE AES-256-GCM ENDE-ZU-ENDE-VERSCHLÜSSELUNG
-     ========================================================= */
-  function bufToBase64(buf) {
-    const bytes = new Uint8Array(buf);
-    let binary = '';
-    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-    return btoa(binary);
-  }
-
-  function base64ToBuf(b64) {
-    const binary = atob(b64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    return bytes.buffer;
-  }
-
-  async function deriveAesKey(passphrase, saltBytes) {
-    const enc = new TextEncoder();
-    const keyMaterial = await window.crypto.subtle.importKey(
-      'raw', enc.encode(passphrase), { name: 'PBKDF2' }, false, ['deriveKey']
-    );
-    return window.crypto.subtle.deriveKey(
-      { name: 'PBKDF2', salt: saltBytes, iterations: 150000, hash: 'SHA-256' },
-      keyMaterial,
-      { name: 'AES-GCM', length: 256 },
-      false,
-      ['encrypt', 'decrypt']
-    );
-  }
-
-  async function encryptStateObject(plainObj, passphrase) {
-    const salt = window.crypto.getRandomValues(new Uint8Array(16));
-    const iv = window.crypto.getRandomValues(new Uint8Array(12));
-    const aesKey = await deriveAesKey(passphrase, salt);
-    const encoded = new TextEncoder().encode(JSON.stringify(plainObj));
-    const cipherBuf = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aesKey, encoded);
-    return {
-      e2e: true,
-      v: 1,
-      updatedAt: plainObj.updatedAt || Date.now(),
-      salt: bufToBase64(salt),
-      iv: bufToBase64(iv),
-      ciphertext: bufToBase64(cipherBuf)
-    };
-  }
-
-  async function decryptStateObject(envelope, passphrase) {
-    const salt = new Uint8Array(base64ToBuf(envelope.salt));
-    const iv = new Uint8Array(base64ToBuf(envelope.iv));
-    const cipherBuf = base64ToBuf(envelope.ciphertext);
-    const aesKey = await deriveAesKey(passphrase, salt);
-    const plainBuf = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, aesKey, cipherBuf);
-    const jsonStr = new TextDecoder().decode(plainBuf);
-    return JSON.parse(jsonStr);
-  }
-
-  /* =========================================================
-     DEFAULT DATA & LOCAL STORAGE
-     ========================================================= */
-  function createDefaultData() {
-    const c1Id = uid('course');
-    const cat1 = uid('cat'), cat2 = uid('cat');
-    const a1 = uid('ass'), a2 = uid('ass'), a3 = uid('ass');
-    return {
-      activeCourseId: c1Id,
-      privacyMode: false,
-      subClassFilter: 'ALL',
-      sortMode: 'subClass',
-      updatedAt: 1000,
-      courses: [
-        {
-          id: c1Id,
-          name: 'Englisch 6a/6b',
-          term: '2026/27 – 1. Hj.',
-          scale: '1-6',
-          categories: [
-            { id: cat1, name: 'Schriftlich (Klassenarbeiten)', weight: 50, color: '#2563eb' },
-            { id: cat2, name: 'Mündlich / Epochal', weight: 50, color: '#16a34a' }
-          ],
-          assessments: [
-            { id: a1, title: 'Klassenarbeit 1', categoryId: cat1, weight: 1, date: '2026-10-15', mode: 'points', maxPoints: 40 },
-            { id: a2, title: 'Epochalnote 1. Quartal', categoryId: cat2, weight: 1, date: '2026-11-10', mode: 'direct', maxPoints: 0 },
-            { id: a3, title: 'Vokabeltest Unit 1', categoryId: cat2, weight: 0.25, date: '2026-11-18', mode: 'points', maxPoints: 20 }
-          ],
-          students: [
-            { id: uid('stu'), name: 'Mustermann, Max', subClass: '6a', grades: { [a1]: '34', [a2]: '2+', [a3]: '18' } },
-            { id: uid('stu'), name: 'Beispiel, Lena', subClass: '6b', grades: { [a1]: '37', [a2]: '1-', [a3]: '19' } }
-          ]
-        }
-      ]
-    };
-  }
-
-  function loadLocalState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.courses) && parsed.courses.length > 0) {
-          state = { ...state, ...parsed };
-          if (!state.updatedAt) state.updatedAt = Date.now();
-          return;
-        }
-      }
-    } catch (e) {}
-    state = createDefaultData();
-    saveLocalOnly();
-  }
-
-  function saveLocalOnly() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) {}
-  }
-
-  function commitChange(immediatePush = false) {
-    state.updatedAt = Date.now();
-    saveLocalOnly();
-    createSnapshotIfDue();
-
-    if (!supabaseClient || !currentUser) {
-      setSyncPill('warn', 'Nur lokal gespeichert');
-      return;
-    }
-    if (!masterKey) {
-      setSyncPill('warn', 'Master-Key fehlt (klicken)');
-      return;
-    }
-
-    setSyncPill('syncing', 'Verschlüssele & speichere...');
-    clearTimeout(pushTimer);
-    if (immediatePush) {
-      pushStateToCloud();
-    } else {
-      pushTimer = setTimeout(() => pushStateToCloud(), 800);
-    }
-  }
-
-  function setSyncPill(mode, text) {
-    const pill = document.getElementById('syncStatusPill');
-    const label = document.getElementById('syncStatusText');
-    pill.className = 'save-status ' + (mode || '');
-    label.textContent = text;
-  }
-
-  function showCloudError(msg) {
-    const box = document.getElementById('cloudErrorBox');
-    if (!msg) {
-      box.style.display = 'none';
-      box.textContent = '';
-    } else {
-      box.style.display = 'block';
-      box.textContent = msg;
-    }
-  }
-
-  /* =========================================================
-     SUPABASE SYNC MIT E2E-VERSCHLÜSSELUNG
-     ========================================================= */
-  async function initSupabase() {
-    let cfg = null;
-    try { cfg = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || 'null'); } catch (e) {}
-    if (!cfg || !cfg.url || !cfg.key) {
-      setSyncPill('warn', 'Cloud nicht eingerichtet');
-      return;
-    }
-
-    document.getElementById('sbUrlInput').value = cfg.url;
-    document.getElementById('sbKeyInput').value = cfg.key;
-    if (cfg.email) document.getElementById('sbEmailInput').value = cfg.email;
-    if (cfg.masterKey) {
-      masterKey = cfg.masterKey;
-      document.getElementById('e2ePassInput').value = masterKey;
-      document.getElementById('e2ePassConnectedInput').value = masterKey;
-    }
-
-    try {
-      supabaseClient = window.supabase.createClient(cfg.url.trim(), cfg.key.trim());
-      const { data: { session }, error } = await supabaseClient.auth.getSession();
-      if (error) throw error;
-      if (session && session.user) {
-        currentUser = session.user;
-        updateCloudModalUI();
-        await syncOnStartupOrResume();
-      } else {
-        setSyncPill('warn', 'Bitte in Cloud anmelden');
-      }
-    } catch (err) {
-      setSyncPill('error', 'Cloud-Verbindungsfehler');
-      showCloudError('Verbindungsfehler: ' + (err.message || err));
-    }
-  }
-
-  async function syncOnStartupOrResume() {
-    if (!supabaseClient || !currentUser || isSyncing) return;
-    isSyncing = true;
-    setSyncPill('syncing', 'Gleiche Cloud ab...');
-
-    try {
-      const { data, error } = await supabaseClient
-        .from(TABLE_NAME)
-        .select('data, updated_at')
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      if (!data) {
-        isSyncing = false;
-        if (!masterKey) {
-          setSyncPill('warn', 'Master-Key festlegen');
-          openSyncModal();
-          return;
-        }
-        await pushStateToCloud(true);
-        return;
-      }
-
-      const remoteEnvelope = data.data;
-      let remoteState = null;
-      let remoteTs = remoteEnvelope?.updatedAt || new Date(data.updated_at).getTime() || 0;
-
-      if (remoteEnvelope && remoteEnvelope.e2e === true) {
-        if (!masterKey) {
-          pendingEncryptedPayload = remoteEnvelope;
-          isSyncing = false;
-          setSyncPill('warn', 'Daten gesperrt (Master-Key)');
-          openModal('unlockModal');
-          return;
-        }
-        try {
-          remoteState = await decryptStateObject(remoteEnvelope, masterKey);
-          remoteTs = remoteState.updatedAt || remoteTs;
-        } catch (decErr) {
-          pendingEncryptedPayload = remoteEnvelope;
-          isSyncing = false;
-          setSyncPill('error', 'Falscher Master-Key!');
-          document.getElementById('unlockErrorMsg').style.display = 'block';
-          document.getElementById('unlockErrorMsg').textContent = 'Das gespeicherte Daten-Passwort passt nicht zu den verschlüsselten Cloud-Daten. Bitte korrektes Passwort eingeben.';
-          openModal('unlockModal');
-          return;
-        }
-      } else {
-        // Fallback falls noch ältere unverschlüsselte Daten in Supabase lagen
-        remoteState = remoteEnvelope;
-      }
-
-      const localTs = state.updatedAt || 0;
-
-      if (remoteState && Array.isArray(remoteState.courses) && remoteState.courses.length > 0 && remoteTs > localTs) {
-        state = { ...state, ...remoteState, updatedAt: remoteTs };
-        saveLocalOnly();
-        render();
-        const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        setSyncPill('synced', `🔐 E2E-aktuell (${t})`);
-        showToast('Verschlüsselter Stand geladen & entschlüsselt.');
-      } else if (localTs > remoteTs && state.courses.length > 0) {
-        isSyncing = false;
-        await pushStateToCloud(true);
-        return;
-      } else {
-        const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-        setSyncPill('synced', `🔐 E2E-synchron (${t})`);
-      }
-      showCloudError('');
-    } catch (err) {
-      setSyncPill('error', 'Sync-Fehler (klicken)');
-      showCloudError('Fehler beim Abruf: ' + (err.message || JSON.stringify(err)));
-    } finally {
-      isSyncing = false;
-    }
-  }
-
-  async function pushStateToCloud(silent = false) {
-    if (!supabaseClient || !currentUser) return;
-    if (!masterKey) {
-      setSyncPill('warn', 'Master-Key fehlt');
-      showCloudError('Bitte gib ein geheimes Daten-Passwort (Master-Key) ein, damit deine Daten verschlüsselt hochgeladen werden können.');
-      return;
-    }
-    if (isSyncing) return;
-    isSyncing = true;
-    setSyncPill('syncing', 'Verschlüssele...');
-
-    try {
-      const encryptedEnvelope = await encryptStateObject(state, masterKey);
-      const payload = {
-        user_id: currentUser.id,
-        data: encryptedEnvelope,
-        updated_at: new Date(state.updatedAt || Date.now()).toISOString()
-      };
-
-      const { error } = await supabaseClient
-        .from(TABLE_NAME)
-        .upsert(payload, { onConflict: 'user_id' });
-
-      if (error) throw error;
-
-      const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setSyncPill('synced', `🔐 Gesichert (${t})`);
-      showCloudError('');
-      if (!silent) showToast('AES-256 verschlüsselt in Cloud gespeichert.');
-    } catch (err) {
-      setSyncPill('error', 'Speicherfehler!');
-      showCloudError('Speichern fehlgeschlagen: ' + (err.message || JSON.stringify(err)));
-    } finally {
-      isSyncing = false;
-    }
-  }
-
-  async function submitUnlockKey() {
-    const keyAttempt = document.getElementById('unlockKeyInput').value;
-    const errEl = document.getElementById('unlockErrorMsg');
-    if (!keyAttempt) {
-      errEl.style.display = 'block';
-      errEl.textContent = 'Bitte gib dein Daten-Passwort ein.';
-      return;
-    }
-    if (!pendingEncryptedPayload) {
-      closeModal('unlockModal');
-      return;
-    }
-    try {
-      const decrypted = await decryptStateObject(pendingEncryptedPayload, keyAttempt);
-      masterKey = keyAttempt;
-      let cfg = {};
-      try { cfg = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || '{}'); } catch (e) {}
-      saveSbConfig(cfg.url || '', cfg.key || '', cfg.email || '', masterKey);
-      document.getElementById('e2ePassConnectedInput').value = masterKey;
-
-      state = { ...state, ...decrypted };
-      saveLocalOnly();
-      render();
-      errEl.style.display = 'none';
-      pendingEncryptedPayload = null;
-      closeModal('unlockModal');
-      updateCloudModalUI();
-      const t = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-      setSyncPill('synced', `🔐 E2E-aktuell (${t})`);
-      showToast('Erfolgreich entschlüsselt!');
-    } catch (e) {
-      errEl.style.display = 'block';
-      errEl.textContent = 'Falsches Daten-Passwort – Entschlüsselung fehlgeschlagen.';
-    }
-  }
-
-  async function updateMasterKeyAndSync() {
-    const newKey = document.getElementById('e2ePassConnectedInput').value;
-    if (!newKey || newKey.length < 4) {
-      return showCloudError('Bitte ein Daten-Passwort mit mindestens 4 Zeichen wählen.');
-    }
-    masterKey = newKey;
-    let cfg = {};
-    try { cfg = JSON.parse(localStorage.getItem(SB_CONFIG_KEY) || '{}'); } catch (e) {}
-    saveSbConfig(cfg.url || '', cfg.key || '', cfg.email || '', masterKey);
-    updateCloudModalUI();
-    showCloudError('');
-    await forcePushToCloud();
-  }
-
-  async function manualSyncNow() {
-    if (!supabaseClient || !currentUser) {
-      openSyncModal();
-      return;
-    }
-    await syncOnStartupOrResume();
-  }
-
-  async function forcePushToCloud() {
-    state.updatedAt = Date.now();
-    saveLocalOnly();
-    await pushStateToCloud(false);
-  }
-
-  async function forcePullFromCloud() {
-    state.updatedAt = 0;
-    await syncOnStartupOrResume();
-  }
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && supabaseClient && currentUser) {
-      syncOnStartupOrResume();
-    }
-  });
-  window.addEventListener('focus', () => {
-    if (supabaseClient && currentUser) {
-      syncOnStartupOrResume();
-    }
-  });
-
-  function saveSbConfig(url, key, email, mKey) {
-    localStorage.setItem(SB_CONFIG_KEY, JSON.stringify({ url, key, email, masterKey: mKey }));
-  }
-
-  async function cloudLogin() {
-    const url = document.getElementById('sbUrlInput').value.trim();
-    const key = document.getElementById('sbKeyInput').value.trim();
-    const email = document.getElementById('sbEmailInput').value.trim();
-    const password = document.getElementById('sbPassInput').value;
-    const mKey = document.getElementById('e2ePassInput').value;
-
-    if (!url || !key || !email || !password) {
-      return showCloudError('Bitte URL, Key, E-Mail und Login-Passwort ausfüllen.');
-    }
-    if (!mKey || mKey.length < 4) {
-      return showCloudError('Bitte vergib zusätzlich ein geheimes Daten-Passwort (mind. 4 Zeichen) für die Verschlüsselung deiner Klarnamen.');
-    }
-    showCloudError('');
-
-    try {
-      masterKey = mKey;
-      saveSbConfig(url, key, email, masterKey);
-      document.getElementById('e2ePassConnectedInput').value = masterKey;
-
-      supabaseClient = window.supabase.createClient(url, key);
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-      currentUser = data.user;
-      updateCloudModalUI();
-      showToast('Verbunden! Prüfe verschlüsselte Daten...');
-      await syncOnStartupOrResume();
-    } catch (err) {
-      showCloudError('Anmeldung fehlgeschlagen: ' + (err.message || err));
-    }
-  }
-
-  async function cloudSignUp() {
-    const url = document.getElementById('sbUrlInput').value.trim();
-    const key = document.getElementById('sbKeyInput').value.trim();
-    const email = document.getElementById('sbEmailInput').value.trim();
-    const password = document.getElementById('sbPassInput').value;
-    const mKey = document.getElementById('e2ePassInput').value;
-
-    if (!url || !key || !email || password.length < 6 || !mKey || mKey.length < 4) {
-      return showCloudError('Bitte alle Felder ausfüllen (Login-Passwort mind. 6 Zeichen, Daten-Passwort mind. 4 Zeichen).');
-    }
-    showCloudError('');
-
-    try {
-      masterKey = mKey;
-      saveSbConfig(url, key, email, masterKey);
-      document.getElementById('e2ePassConnectedInput').value = masterKey;
-
-      supabaseClient = window.supabase.createClient(url, key);
-      const { data, error } = await supabaseClient.auth.signUp({ email, password });
-      if (error) throw error;
-      if (data.session && data.user) {
-        currentUser = data.user;
-        updateCloudModalUI();
-        showToast('Konto erstellt & E2E-verschlüsselt verbunden!');
-        await pushStateToCloud(false);
-      } else {
-        showCloudError('Konto erstellt! Falls „Confirm email“ in Supabase aktiv ist, bestätige den Nutzer dort unter Authentication → Users.');
-      }
-    } catch (err) {
-      showCloudError('Registrierung fehlgeschlagen: ' + (err.message || err));
-    }
-  }
-
-  async function cloudLogout() {
-    if (supabaseClient) await supabaseClient.auth.signOut();
-    currentUser = null;
-    updateCloudModalUI();
-    setSyncPill('warn', 'Abgemeldet (nur lokal)');
-    showToast('Abgemeldet.');
-  }
-
-  function updateCloudModalUI() {
-    const box = document.getElementById('cloudStatusBox');
-    const info = document.getElementById('cloudUserInfo');
-    const badge = document.getElementById('e2eStatusBadge');
-    const loginForm = document.getElementById('cloudLoginForm');
-    const connActions = document.getElementById('cloudConnectedActions');
-
-    if (currentUser) {
-      box.className = 'sync-box cloud-active';
-      info.innerHTML = `✅ Verbunden als <strong>${escapeHtml(currentUser.email)}</strong>`;
-      badge.style.display = masterKey ? 'inline-flex' : 'none';
-      loginForm.style.display = 'none';
-      connActions.style.display = 'flex';
-    } else {
-      box.className = 'sync-box';
-      info.textContent = 'Nicht mit Supabase verbunden';
-      badge.style.display = 'none';
-      loginForm.style.display = 'block';
-      connActions.style.display = 'none';
-    }
-  }
-
-  function toggleSqlBox() {
-    const w = document.getElementById('sqlBoxWrapper');
-    w.style.display = w.style.display === 'none' ? 'block' : 'none';
-  }
-
-  function copySqlCode() {
-    const txt = document.getElementById('sqlCodeText').textContent;
-    navigator.clipboard.writeText(txt).then(() => showToast('SQL-Befehl kopiert!'));
-  }
-
-  function createSnapshotIfDue() {
-    const now = Date.now();
-    if (now - lastSnapshotTime < 15000) return;
-    lastSnapshotTime = now;
-    try {
-      const snaps = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]');
-      snaps.unshift({
-        ts: now,
-        label: new Date(now).toLocaleString('de-DE'),
-        data: JSON.stringify(state)
-      });
-      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snaps.slice(0, 10)));
-    } catch (e) {}
-  }
-
-  function getActiveCourse() {
-    return state.courses.find(c => c.id === state.activeCourseId) || state.courses[0];
-  }
-
-  /* =========================================================
-     NOTENBERECHNUNG & UNTER-GEWICHTUNG JE KATEGORIE
-     ========================================================= */
-  function parseGradeValue(raw, scale, assessment) {
-    if (raw === undefined || raw === null) return null;
-    const str = String(raw).trim().replace(',', '.');
-    if (str === '') return null;
-
-    if (assessment && assessment.mode === 'points' && assessment.maxPoints > 0) {
-      const pts = parseFloat(str);
-      if (isNaN(pts) || pts < 0) return null;
-      const ratio = Math.min(1, pts / assessment.maxPoints);
-      if (scale === '1-6') {
-        return Math.max(1, Math.min(6, 6 - 5 * ratio));
-      } else {
-        return Math.max(0, Math.min(15, ratio * 15));
-      }
-    }
-
-    if (scale === '1-6') {
-      const match = str.match(/^([1-6])([+-])?$/);
-      if (match) {
-        let val = parseFloat(match[1]);
-        if (match[2] === '+') val -= 0.33;
-        if (match[2] === '-') val += 0.33;
-        return Math.max(1, Math.min(6, val));
-      }
-      const num = parseFloat(str);
-      if (!isNaN(num) && num >= 1 && num <= 6) return num;
-      return null;
-    } else {
-      const num = parseFloat(str);
-      if (!isNaN(num) && num >= 0 && num <= 15) return num;
-      return null;
-    }
-  }
-
-  function formatGrade(val, scale) {
-    if (val === null || val === undefined || isNaN(val)) return '–';
-    return val.toFixed(2).replace('.', ',');
-  }
-
-  function gradeColorClass(val, scale) {
-    if (val === null || isNaN(val)) return '';
-    if (scale === '1-6') {
-      if (val <= 2.4) return 'grade-good';
-      if (val <= 4.0) return 'grade-mid';
-      return 'grade-bad';
-    } else {
-      if (val >= 10) return 'grade-good';
-      if (val >= 5) return 'grade-mid';
-      return 'grade-bad';
-    }
-  }
-
-  function computeStudentResults(course, student) {
-    const catAverages = {};
-    let weightedSum = 0;
-    let activeWeightSum = 0;
-
-    course.categories.forEach(cat => {
-      const catAss = course.assessments.filter(a => a.categoryId === cat.id);
-      let sum = 0, wSum = 0;
-      catAss.forEach(ass => {
-        const val = parseGradeValue(student.grades[ass.id], course.scale, ass);
-        if (val !== null) {
-          const w = Number(ass.weight) || 1;
-          sum += val * w;
-          wSum += w;
-        }
-      });
-      if (wSum > 0) {
-        const avg = sum / wSum;
-        catAverages[cat.id] = avg;
-        const catW = Number(cat.weight) || 0;
-        if (catW > 0) {
-          weightedSum += avg * catW;
-          activeWeightSum += catW;
-        }
-      } else {
-        catAverages[cat.id] = null;
-      }
-    });
-
-    const total = activeWeightSum > 0 ? weightedSum / activeWeightSum : null;
-    return { catAverages, total };
-  }
-
-  function formatDisplayName(fullName) {
-    if (!state.privacyMode) return fullName;
-    const parts = fullName.split(',').map(s => s.trim());
-    if (parts.length === 2) return `${parts[0].charAt(0)}., ${parts[1].charAt(0)}.`;
-    return fullName.split(/\s+/).map(p => p.charAt(0) + '.').join(' ');
-  }
-
-  function togglePrivacyMode() {
-    state.privacyMode = !state.privacyMode;
-    commitChange(true);
-    render();
-  }
-
-  function getUniqueSubClasses(course) {
-    const set = new Set();
-    course.students.forEach(s => { if (s.subClass && s.subClass.trim()) set.add(s.subClass.trim()); });
-    return Array.from(set).sort();
-  }
-
-  function getSubClassBadgeStyle(subClass, uniqueList) {
-    const idx = Math.max(0, uniqueList.indexOf(subClass)) % SUBCLASS_STYLES.length;
-    return SUBCLASS_STYLES[idx];
-  }
-
-  function setSubClassFilter(val) { state.subClassFilter = val; render(); }
-  function changeSortMode(val) { state.sortMode = val; saveLocalOnly(); render(); }
-
-  /* =========================================================
-     RENDER
-     ========================================================= */
-  function render() {
-    const course = getActiveCourse();
-    if (!course) return;
-
-    const privBtn = document.getElementById('privacyToggleBtn');
-    privBtn.textContent = state.privacyMode ? '🙈 Blickschutz: An' : '👁️ Blickschutz: Aus';
-    privBtn.className = state.privacyMode ? 'btn btn-active-privacy' : 'btn';
-
-    const select = document.getElementById('courseSelect');
-    select.innerHTML = state.courses.map(c =>
-      `<option value="${c.id}" ${c.id === course.id ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.term || '')})</option>`
-    ).join('');
-
-    const subClasses = getUniqueSubClasses(course);
-    const subBar = document.getElementById('subClassBar');
-    if (subClasses.length > 0) {
-      subBar.style.display = 'flex';
-      if (state.subClassFilter !== 'ALL' && !subClasses.includes(state.subClassFilter)) {
-        state.subClassFilter = 'ALL';
-      }
-      document.getElementById('subClassPills').innerHTML = [
-        `<button class="filter-pill ${state.subClassFilter === 'ALL' ? 'active' : ''}" onclick="setSubClassFilter('ALL')">Alle (${course.students.length})</button>`,
-        ...subClasses.map(sc => {
-          const count = course.students.filter(s => (s.subClass || '').trim() === sc).length;
-          return `<button class="filter-pill ${state.subClassFilter === sc ? 'active' : ''}" onclick="setSubClassFilter('${escapeHtml(sc)}')">Klasse ${escapeHtml(sc)} (${count})</button>`;
-        })
-      ].join('');
-      document.getElementById('sortSelect').value = state.sortMode;
-    } else {
-      subBar.style.display = 'none';
-      state.subClassFilter = 'ALL';
-    }
-
-    const totalWeight = course.categories.reduce((acc, c) => acc + (Number(c.weight) || 0), 0);
-    const wBadge = document.getElementById('weightBadge');
-    wBadge.textContent = `Summe: ${totalWeight} %`;
-    wBadge.className = 'weight-warning ' + (Math.abs(totalWeight - 100) < 0.01 ? 'weight-ok' : 'weight-warn');
-
-    document.getElementById('categoryList').innerHTML = course.categories.map(cat => {
-      const catAss = course.assessments.filter(a => a.categoryId === cat.id);
-      const subSummary = catAss.length
-        ? catAss.map(a => `${escapeHtml(a.title)} (${String(a.weight).replace('.', ',')}x)`).join(', ')
-        : 'noch keine Noten';
-      return `
-        <div class="cat-chip">
-          <span class="cat-dot" style="background:${cat.color};"></span>
-          <span><strong>${escapeHtml(cat.name)}</strong> <span style="color:var(--text-muted); font-size:12px;">[${subSummary}]</span></span>
-          <span class="cat-weight">${cat.weight} %</span>
-        </div>
-      `;
-    }).join('');
-
-    let visibleStudents = [...course.students];
-    if (state.subClassFilter !== 'ALL') {
-      visibleStudents = visibleStudents.filter(s => (s.subClass || '').trim() === state.subClassFilter);
-    }
-    visibleStudents.sort((a, b) => {
-      if (state.sortMode === 'subClass') {
-        const scA = (a.subClass || 'zzz').toLowerCase();
-        const scB = (b.subClass || 'zzz').toLowerCase();
-        if (scA !== scB) return scA.localeCompare(scB, 'de');
-      }
-      return a.name.localeCompare(b.name, 'de');
-    });
-
-    const allTotals = course.students.map(s => computeStudentResults(course, s).total).filter(v => v !== null);
-    const courseAvg = allTotals.length ? (allTotals.reduce((a, b) => a + b, 0) / allTotals.length) : null;
-
-    let statsHtml = `
-      <div class="stat-pill">Schüler: <strong>${course.students.length}</strong></div>
-      <div class="stat-pill">System: <strong>${course.scale === '1-6' ? 'Noten 1–6' : 'Punkte 0–15'}</strong></div>
-      <div class="stat-pill">Kursschnitt: <strong>${formatGrade(courseAvg, course.scale)}</strong></div>
-    `;
-    if (state.subClassFilter !== 'ALL') {
-      const subTotals = visibleStudents.map(s => computeStudentResults(course, s).total).filter(v => v !== null);
-      const subAvg = subTotals.length ? (subTotals.reduce((a, b) => a + b, 0) / subTotals.length) : null;
-      statsHtml += `<div class="stat-pill" style="background:var(--primary-soft); border-color:#bfdbfe;">Schnitt ${escapeHtml(state.subClassFilter)}: <strong>${formatGrade(subAvg, course.scale)}</strong></div>`;
-    }
-    document.getElementById('courseStats').innerHTML = statsHtml;
-
-    const orderedAssessments = [];
-    course.categories.forEach(cat => {
-      const inCat = course.assessments.filter(a => a.categoryId === cat.id);
-      const catWeightTotal = inCat.reduce((sum, a) => sum + (Number(a.weight) || 1), 0);
-      inCat.forEach(a => {
-        const pct = catWeightTotal > 0 ? Math.round(((Number(a.weight) || 1) / catWeightTotal) * 100) : 100;
-        orderedAssessments.push({ ...a, category: cat, intraPct: pct });
-      });
-    });
-
-    document.getElementById('gradeTableHead').innerHTML = `
-      <tr>
-        <th class="sticky-col">Name ${subClasses.length ? '(Stammklasse)' : ''}</th>
-        ${orderedAssessments.map(ass => `
-          <th>
-            <span class="th-cat-badge" style="background:${ass.category.color};">${escapeHtml(ass.category.name)}</span>
-            <span class="th-title">${escapeHtml(ass.title)}</span>
-            <span class="th-meta">${ass.mode === 'points' ? `max. ${ass.maxPoints} Pkt.` : 'Direkt'}</span>
-            <span class="th-weight-pill" title="Anteil innerhalb dieser Kategorie">Gew. ${String(ass.weight).replace('.', ',')}x (~${ass.intraPct} %)</span>
-            <div class="th-actions">
-              <button class="icon-btn" title="Gewichtung / Details bearbeiten" onclick="openAssessmentModal('${ass.id}')">✏️</button>
-            </div>
-          </th>
-        `).join('')}
-        ${course.categories.map(cat => `
-          <th class="cat-avg-col">
-            <span class="th-title">Ø ${escapeHtml(cat.name)}</span>
-            <span class="th-meta">${cat.weight} %</span>
-          </th>
-        `).join('')}
-        <th class="total-avg-col">Gesamt</th>
-      </tr>
-    `;
-
-    const tbody = document.getElementById('gradeTableBody');
-    if (visibleStudents.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${orderedAssessments.length + course.categories.length + 2}" style="padding:24px; color:var(--text-muted);">Keine Einträge in dieser Ansicht vorhanden.</td></tr>`;
-    } else {
-      tbody.innerHTML = visibleStudents.map(stu => {
-        const res = computeStudentResults(course, stu);
-        const sc = (stu.subClass || '').trim();
-        const scStyle = sc ? getSubClassBadgeStyle(sc, subClasses) : null;
-
-        return `
-          <tr>
-            <td class="sticky-col">
-              <div class="student-name-wrap" onclick="openEditStudentModal('${stu.id}')" title="Klicken zum Bearbeiten">
-                <strong>${escapeHtml(formatDisplayName(stu.name))}</strong>
-                ${sc ? `<span class="stamm-badge" style="background:${scStyle.bg}; color:${scStyle.fg};">${escapeHtml(sc)}</span>` : ''}
-              </div>
-            </td>
-            ${orderedAssessments.map(ass => {
-              const rawVal = stu.grades[ass.id] ?? '';
-              const parsed = parseGradeValue(rawVal, course.scale, ass);
-              const computedHint = (ass.mode === 'points' && parsed !== null)
-                ? `<span class="computed-grade">Note: ${formatGrade(parsed, course.scale)}</span>`
-                : '';
-              return `
-                <td>
-                  <input
-                    type="text"
-                    class="grade-input"
-                    value="${escapeHtml(rawVal)}"
-                    placeholder="${ass.mode === 'points' ? 'Pkt' : '–'}"
-                    oninput="handleGradeInput('${stu.id}', '${ass.id}', this.value)"
-                    onchange="handleGradeBlur()"
-                  />
-                  <span id="hint_${stu.id}_${ass.id}">${computedHint}</span>
-                </td>
-              `;
-            }).join('')}
-            ${course.categories.map(cat => {
-              const avg = res.catAverages[cat.id];
-              return `<td id="cat_${stu.id}_${cat.id}" class="cat-avg-col ${gradeColorClass(avg, course.scale)}">${formatGrade(avg, course.scale)}</td>`;
-            }).join('')}
-            <td id="tot_${stu.id}" class="total-avg-col ${gradeColorClass(res.total, course.scale)}">${formatGrade(res.total, course.scale)}</td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    renderFooter(course, orderedAssessments, visibleStudents);
-  }
-
-  function renderFooter(course, orderedAssessments, visibleStudents) {
-    document.getElementById('gradeTableFoot').innerHTML = `
-      <tr>
-        <td class="sticky-col">Durchschnitt (${state.subClassFilter === 'ALL' ? 'Gesamt' : 'Klasse ' + escapeHtml(state.subClassFilter)})</td>
-        ${orderedAssessments.map(ass => {
-          const vals = visibleStudents.map(s => parseGradeValue(s.grades[ass.id], course.scale, ass)).filter(v => v !== null);
-          const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-          return `<td>${formatGrade(avg, course.scale)}</td>`;
-        }).join('')}
-        ${course.categories.map(cat => {
-          const vals = visibleStudents.map(s => computeStudentResults(course, s).catAverages[cat.id]).filter(v => v !== null);
-          const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-          return `<td>${formatGrade(avg, course.scale)}</td>`;
-        }).join('')}
-        <td class="total-avg-col">${(() => {
-          const vals = visibleStudents.map(s => computeStudentResults(course, s).total).filter(v => v !== null);
-          const avg = vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-          return formatGrade(avg, course.scale);
-        })()}</td>
-      </tr>
-    `;
-  }
-
-  function handleGradeInput(studentId, assId, value) {
-    const course = getActiveCourse();
-    const stu = course.students.find(s => s.id === studentId);
-    if (!stu) return;
-    const trimmed = value.trim();
-    if (trimmed === '') delete stu.grades[assId];
-    else stu.grades[assId] = trimmed;
-
-    const ass = course.assessments.find(a => a.id === assId);
-    const hintEl = document.getElementById(`hint_${studentId}_${assId}`);
-    if (hintEl && ass) {
-      const parsed = parseGradeValue(trimmed, course.scale, ass);
-      hintEl.innerHTML = (ass.mode === 'points' && parsed !== null)
-        ? `<span class="computed-grade">Note: ${formatGrade(parsed, course.scale)}</span>`
-        : '';
-    }
-    const res = computeStudentResults(course, stu);
-    course.categories.forEach(cat => {
-      const cEl = document.getElementById(`cat_${studentId}_${cat.id}`);
-      if (cEl) {
-        const avg = res.catAverages[cat.id];
-        cEl.className = `cat-avg-col ${gradeColorClass(avg, course.scale)}`;
-        cEl.textContent = formatGrade(avg, course.scale);
-      }
-    });
-    const tEl = document.getElementById(`tot_${studentId}`);
-    if (tEl) {
-      tEl.className = `total-avg-col ${gradeColorClass(res.total, course.scale)}`;
-      tEl.textContent = formatGrade(res.total, course.scale);
-    }
-
-    commitChange(false);
-  }
-
-  function handleGradeBlur() {
-    render();
-  }
-
-  function switchCourse(courseId) {
-    state.activeCourseId = courseId;
-    state.subClassFilter = 'ALL';
-    saveLocalOnly();
-    render();
-  }
-
-  /* =========================================================
-     MODALS: COURSE, CATEGORIES, ASSESSMENT (INTRA-WEIGHT)
-     ========================================================= */
-  function openCourseModal(isEdit) {
-    editingCourse = isEdit;
-    const course = getActiveCourse();
-    document.getElementById('courseModalTitle').textContent = isEdit ? 'Kurs bearbeiten' : 'Neuen Kurs anlegen';
-    document.getElementById('courseNameInput').value = isEdit ? course.name : '';
-    document.getElementById('courseTermInput').value = isEdit ? (course.term || '') : '2026/27 – 1. Hj.';
-    document.getElementById('courseScaleInput').value = isEdit ? course.scale : '1-6';
-    document.getElementById('deleteCourseBtn').style.display = (isEdit && state.courses.length > 1) ? 'inline-flex' : 'none';
-    openModal('courseModal');
-  }
-
-  function saveCourse() {
-    const name = document.getElementById('courseNameInput').value.trim();
-    if (!name) return showToast('Bitte einen Kursnamen eingeben.');
-    const term = document.getElementById('courseTermInput').value.trim();
-    const scale = document.getElementById('courseScaleInput').value;
-
-    if (editingCourse) {
-      const course = getActiveCourse();
-      course.name = name;
-      course.term = term;
-      course.scale = scale;
-    } else {
-      const newCourse = {
-        id: uid('course'),
-        name,
-        term,
-        scale,
-        categories: [
-          { id: uid('cat'), name: 'Schriftlich (Klassenarbeiten)', weight: 50, color: '#2563eb' },
-          { id: uid('cat'), name: 'Mündlich / Epochal', weight: 50, color: '#16a34a' }
-        ],
-        assessments: [],
-        students: []
-      };
-      state.courses.push(newCourse);
-      state.activeCourseId = newCourse.id;
-    }
-    closeModal('courseModal');
-    commitChange(true);
-    render();
-  }
-
-  function deleteCurrentCourse() {
-    if (state.courses.length <= 1) return;
-    if (!confirm('Diesen Kurs wirklich unwiderruflich löschen?')) return;
-    state.courses = state.courses.filter(c => c.id !== state.activeCourseId);
-    state.activeCourseId = state.courses[0].id;
-    closeModal('courseModal');
-    commitChange(true);
-    render();
-  }
-
-  function openCategoriesModal() {
-    const course = getActiveCourse();
-    document.getElementById('categoriesEditorList').innerHTML =
-      course.categories.map((cat, idx) => renderCategoryEditorRow(cat, idx)).join('');
-    openModal('categoriesModal');
-  }
-
-  function renderCategoryEditorRow(cat, idx) {
-    return `
-      <div class="cat-edit-row" data-cat-id="${cat.id || ''}">
-        <input type="color" value="${cat.color || CAT_COLORS[idx % CAT_COLORS.length]}" style="width:28px; height:32px; border:none; background:none; cursor:pointer;" />
-        <input type="text" class="form-control" value="${escapeHtml(cat.name)}" placeholder="Kategoriename" />
-        <input type="number" class="form-control" value="${cat.weight}" min="0" max="100" step="5" />
-        <button class="btn btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>
-      </div>
-    `;
-  }
-
-  function addCategoryRow() {
-    const list = document.getElementById('categoriesEditorList');
-    const idx = list.children.length;
-    list.insertAdjacentHTML('beforeend', renderCategoryEditorRow({ id: uid('cat'), name: '', weight: 20, color: CAT_COLORS[idx % CAT_COLORS.length] }, idx));
-  }
-
-  function saveCategories() {
-    const course = getActiveCourse();
-    const rows = Array.from(document.querySelectorAll('#categoriesEditorList .cat-edit-row'));
-    const nextCats = [];
-    rows.forEach(row => {
-      const inputs = row.querySelectorAll('input');
-      const name = inputs[1].value.trim();
-      if (name) {
-        nextCats.push({
-          id: row.dataset.catId || uid('cat'),
-          name,
-          weight: parseFloat(inputs[2].value) || 0,
-          color: inputs[0].value
-        });
-      }
-    });
-    if (nextCats.length === 0) return showToast('Mindestens eine Kategorie erforderlich.');
-    course.categories = nextCats;
-    closeModal('categoriesModal');
-    commitChange(true);
-    render();
-  }
-
-  function openAssessmentModal(assId) {
-    const course = getActiveCourse();
-    editingAssessmentId = assId;
-    const catSelect = document.getElementById('assCatInput');
-    catSelect.innerHTML = course.categories.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
-
-    if (assId) {
-      const ass = course.assessments.find(a => a.id === assId);
-      document.getElementById('assessmentModalTitle').textContent = 'Leistungsnachweis / Gewichtung bearbeiten';
-      document.getElementById('assTitleInput').value = ass.title;
-      catSelect.value = ass.categoryId;
-      document.getElementById('assWeightInput').value = ass.weight;
-      document.getElementById('assDateInput').value = ass.date || '';
-      document.getElementById('assModeInput').value = ass.mode || 'direct';
-      document.getElementById('assMaxPointsInput').value = ass.maxPoints || 20;
-      document.getElementById('deleteAssBtn').style.display = 'inline-flex';
-    } else {
-      document.getElementById('assessmentModalTitle').textContent = 'Neuer Leistungsnachweis / Vokabeltest';
-      document.getElementById('assTitleInput').value = '';
-      // Standardmäßig zweite Kategorie (meist Mündlich) vorauswählen, falls vorhanden
-      if (course.categories.length > 1) catSelect.value = course.categories[1].id;
-      document.getElementById('assWeightInput').value = '0.25';
-      document.getElementById('assDateInput').value = new Date().toISOString().slice(0, 10);
-      document.getElementById('assModeInput').value = 'direct';
-      document.getElementById('assMaxPointsInput').value = '20';
-      document.getElementById('deleteAssBtn').style.display = 'none';
-    }
-    toggleMaxPointsField();
-    updateIntraWeightPreview();
-    openModal('assessmentModal');
-  }
-
-  function setAssWeight(val) {
-    document.getElementById('assWeightInput').value = val;
-    updateIntraWeightPreview();
-  }
-
-  function updateIntraWeightPreview() {
-    const course = getActiveCourse();
-    const catId = document.getElementById('assCatInput').value;
-    const cat = course.categories.find(c => c.id === catId);
-    const w = parseFloat(document.getElementById('assWeightInput').value) || 0;
-    const previewEl = document.getElementById('intraWeightPreview');
-    if (!cat || !previewEl) return;
-
-    const others = course.assessments.filter(a => a.categoryId === catId && a.id !== editingAssessmentId);
-    const sumOthers = others.reduce((acc, a) => acc + (Number(a.weight) || 1), 0);
-    const totalInCat = sumOthers + w;
-    const sharePct = totalInCat > 0 ? Math.round((w / totalInCat) * 100) : 100;
-    const overallPct = Math.round((sharePct / 100) * (Number(cat.weight) || 0) * 10) / 10;
-
-    previewEl.innerHTML = `<strong>Vorschau in „${escapeHtml(cat.name)}“:</strong> Bei Gewichtung <strong>${String(w).replace('.', ',')}x</strong> macht diese Note aktuell ca. <strong>${sharePct} %</strong> dieser Kategorie aus (entspricht ca. <strong>${String(overallPct).replace('.', ',')} %</strong> der Gesamtnote).`;
-  }
-
-  function toggleMaxPointsField() {
-    document.getElementById('maxPointsGroup').style.display =
-      document.getElementById('assModeInput').value === 'points' ? 'block' : 'none';
-  }
-
-  function saveAssessment() {
-    const course = getActiveCourse();
-    const title = document.getElementById('assTitleInput').value.trim();
-    if (!title) return showToast('Bitte eine Bezeichnung eingeben.');
-    const payload = {
-      id: editingAssessmentId || uid('ass'),
-      title,
-      categoryId: document.getElementById('assCatInput').value,
-      weight: parseFloat(document.getElementById('assWeightInput').value) || 1,
-      date: document.getElementById('assDateInput').value,
-      mode: document.getElementById('assModeInput').value,
-      maxPoints: parseFloat(document.getElementById('assMaxPointsInput').value) || 20
-    };
-
-    if (editingAssessmentId) {
-      const idx = course.assessments.findIndex(a => a.id === editingAssessmentId);
-      if (idx > -1) course.assessments[idx] = payload;
-    } else {
-      course.assessments.push(payload);
-    }
-    closeModal('assessmentModal');
-    commitChange(true);
-    render();
-  }
-
-  function deleteEditingAssessment() {
-    if (!editingAssessmentId || !confirm('Diese Spalte inkl. aller Noten löschen?')) return;
-    const course = getActiveCourse();
-    course.assessments = course.assessments.filter(a => a.id !== editingAssessmentId);
-    course.students.forEach(s => delete s.grades[editingAssessmentId]);
-    closeModal('assessmentModal');
-    commitChange(true);
-    render();
-  }
-
-  function openAddStudentsModal() {
-    document.getElementById('defaultSubClassInput').value = '';
-    document.getElementById('studentsTextarea').value = '';
-    openModal('addStudentsModal');
-  }
-
-  function saveAddedStudents() {
-    const course = getActiveCourse();
-    const defaultSc = document.getElementById('defaultSubClassInput').value.trim();
-    const lines = document.getElementById('studentsTextarea').value.split('\n').map(l => l.trim()).filter(Boolean);
-    if (lines.length === 0) return showToast('Bitte mindestens einen Eintrag eingeben.');
-
-    lines.forEach(line => {
-      let name = line;
-      let subClass = defaultSc;
-      const parenMatch = line.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
-      const semiMatch = line.match(/^(.+?)\s*;\s*([^;]+)\s*$/);
-      if (parenMatch) { name = parenMatch[1].trim(); subClass = parenMatch[2].trim(); }
-      else if (semiMatch) { name = semiMatch[1].trim(); subClass = semiMatch[2].trim(); }
-
-      course.students.push({ id: uid('stu'), name, subClass, grades: {} });
-    });
-
-    closeModal('addStudentsModal');
-    commitChange(true);
-    render();
-    showToast(`${lines.length} Einträge hinzugefügt.`);
-  }
-
-  function openEditStudentModal(stuId) {
-    const course = getActiveCourse();
-    const stu = course.students.find(s => s.id === stuId);
-    if (!stu) return;
-    editingStudentId = stuId;
-    document.getElementById('editStudentNameInput').value = stu.name;
-    document.getElementById('editStudentSubClassInput').value = stu.subClass || '';
-    openModal('editStudentModal');
-  }
-
-  function saveEditedStudent() {
-    const course = getActiveCourse();
-    const stu = course.students.find(s => s.id === editingStudentId);
-    if (!stu) return;
-    const name = document.getElementById('editStudentNameInput').value.trim();
-    if (!name) return showToast('Name darf nicht leer sein.');
-    stu.name = name;
-    stu.subClass = document.getElementById('editStudentSubClassInput').value.trim();
-    closeModal('editStudentModal');
-    commitChange(true);
-    render();
-  }
-
-  function deleteEditingStudent() {
-    if (!confirm('Diesen Eintrag wirklich entfernen?')) return;
-    const course = getActiveCourse();
-    course.students = course.students.filter(s => s.id !== editingStudentId);
-    closeModal('editStudentModal');
-    commitChange(true);
-    render();
-  }
-
-  function openSyncModal() {
-    updateCloudModalUI();
-    renderSnapshotsList();
-    openModal('syncModal');
-  }
-
-  function exportJSONBackup() {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'notenmanager_backup.json';
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function importJSONBackup(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const imported = JSON.parse(e.target.result);
-        if (!imported || !Array.isArray(imported.courses)) throw new Error();
-        state = { ...state, ...imported };
-        commitChange(true);
-        render();
-        closeModal('syncModal');
-        showToast('Backup geladen & verschlüsselt synchronisiert.');
-      } catch (err) {
-        showToast('Ungültige Backup-Datei.');
-      }
-    };
-    reader.readAsText(file);
-    event.target.value = '';
-  }
-
-  function renderSnapshotsList() {
-    const container = document.getElementById('snapshotsList');
-    let snaps = [];
-    try { snaps = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]'); } catch (e) {}
-    if (snaps.length === 0) {
-      container.innerHTML = '<p class="hint">Noch keine lokalen Wiederherstellungspunkte vorhanden.</p>';
-      return;
-    }
-    container.innerHTML = snaps.map((s, idx) => `
-      <div class="snapshot-item">
-        <span>🕒 ${escapeHtml(s.label)}</span>
-        <button class="btn btn-sm" onclick="restoreSnapshot(${idx})">Wiederherstellen</button>
-      </div>
-    `).join('');
-  }
-
-  function restoreSnapshot(index) {
-    if (!confirm('Diesen Wiederherstellungspunkt laden?')) return;
-    try {
-      const snaps = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]');
-      if (snaps[index]) {
-        state = JSON.parse(snaps[index].data);
-        commitChange(true);
-        render();
-        closeModal('syncModal');
-        showToast('Wiederherstellungspunkt aktiv.');
-      }
-    } catch (e) {}
-  }
-
-  function exportCourseCSV() {
-    const course = getActiveCourse();
-    const orderedAss = [];
-    course.categories.forEach(cat => {
-      course.assessments.filter(a => a.categoryId === cat.id).forEach(a => orderedAss.push(a));
-    });
-
-    const headers = [
-      'Name', 'Stammklasse',
-      ...orderedAss.map(a => `${a.title} (Gew. ${a.weight}x)`),
-      ...course.categories.map(c => `Schnitt ${c.name} (${c.weight}%)`),
-      'Gesamtnote'
-    ];
-
-    const rows = course.students.map(stu => {
-      const res = computeStudentResults(course, stu);
-      return [
-        stu.name, stu.subClass || '',
-        ...orderedAss.map(a => stu.grades[a.id] || ''),
-        ...course.categories.map(c => formatGrade(res.catAverages[c.id], course.scale)),
-        formatGrade(res.total, course.scale)
-      ];
-    });
-
-    const csvContent = '\uFEFF' + [headers, ...rows]
-      .map(r => r.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';'))
-      .join('\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${course.name.replace(/[^a-z0-9äöüß_-]/gi, '_')}_Noten.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function openModal(id) { document.getElementById(id).classList.add('open'); }
-  function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.classList.remove('show'), 2800);
-  }
-
-  function escapeHtml(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  loadLocalState();
-  render();
-  initSupabase();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
