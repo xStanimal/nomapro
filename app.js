@@ -46,6 +46,58 @@ let editingLessonDraft = null;
 let viewingAttachmentIndex = -1;
 let showSolutions = true;
 let activeAiLessonId = null;
+let showPoints = false;
+
+const AI_DEFAULT_MODEL = 'gemini-4-hydrogen';
+
+const AI_MODEL_OPTIONS = [
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (empfohlen)' },
+  { id: 'gemini-4-neon', label: 'Gemini 4 Neon (stärkste Stufe, ggf. Billing nötig)' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite (schnell, nur einfache Aufgaben)' }
+];
+
+const AI_THINKING_OPTIONS = [
+  { id: 'medium', label: 'Mittel (schneller, günstiger)' },
+  { id: 'high', label: 'Hoch (Standard, beste Balance)' },
+  { id: 'xhigh', label: 'Sehr hoch (langsam, nur wenn Hoch nicht reicht)' }
+];
+
+const AI_BLOCK_TYPES = ['info', 'luecke', 'zuordnung', 'auswahl', 'freitext', 'fehlersuche', 'sonstige'];
+const AI_BLOCK_TYPE_LABELS = {
+  info: 'Infokasten', luecke: 'Lückentext', zuordnung: 'Zuordnung', auswahl: 'Ankreuzen',
+  freitext: 'Schreibaufgabe', fehlersuche: 'Fehlersuche', sonstige: 'Aufgabe'
+};
+const AI_LINE_TYPES = ['freitext', 'fehlersuche'];   // nur hier werden Schreiblinien gedruckt
+const AI_POINT_PRESETS = ['test', 'exam'];            // nur hier sind Punkte standardmäßig an
+
+const AI_WORKSHEET_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    notes: {
+      type: 'string',
+      description: 'Kurze Annahmen oder Hinweise an die Lehrkraft, z. B. wenn Informationen fehlten. Leer lassen, wenn nichts zu sagen ist.'
+    },
+    blocks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string', description: 'Kurze Überschrift, z. B. "Aufgabe 1: Lückentext". Keine Punkte im Label.' },
+          type: { type: 'string', enum: AI_BLOCK_TYPES },
+          points: { type: 'integer', description: 'Punkte für diese Aufgabe, 0 wenn keine Bepunktung gewünscht ist.' },
+          html: { type: 'string', description: 'Aufgabenstellung als einfaches HTML.' },
+          lines: { type: 'integer', description: 'Anzahl Schreiblinien, nur bei freitext/fehlersuche, sonst 0.' },
+          minutes: { type: 'integer', description: 'Geschätzte Bearbeitungszeit dieser Aufgabe in Minuten für eine durchschnittliche Schülerin bzw. einen durchschnittlichen Schüler.' },
+          solutionHtml: { type: 'string', description: 'Vollständige Musterlösung bzw. Erwartungshorizont.' }
+        },
+        required: ['label', 'type', 'html', 'solutionHtml']
+      }
+    }
+  },
+  required: ['title', 'blocks']
+};
 
 function uid(prefix = 'id') {
   return prefix + '_' + Math.random().toString(36).slice(2, 9);
@@ -1576,26 +1628,34 @@ async function extractTextFromDocx(file) {
 async function extractTextFromImageViaGemini(file) {
   const aiCfg = getAiConfig();
   if (!aiCfg.apiKey) {
-    throw new Error('Für das Auslesen abfotografierter Buchseiten bitte erst deinen kostenlosen Gemini API-Key hinterlegen (Button „🔑 API-Key“).');
+    throw new Error('Für das Auslesen abfotografierter Buchseiten bitte erst deinen Gemini API-Key hinterlegen (Button „🔑 API-Key“).');
   }
   const base64Jpeg = await resizeImageToBase64(file, 1400, 0.82);
+  const model = resolveAiModel(aiCfg);
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiCfg.model || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(aiCfg.apiKey)}`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
+  const buildBody = (advanced) => {
+    const body = {
       contents: [{
+        role: 'user',
         parts: [
           { text: 'Lies diese abfotografierte Schulbuchseite / Arbeitsblattseite vollständig und strukturiert als reinen Text aus (Überschriften, Infokästen, Vokabeln, Aufgabenstellungen). Gib nur den extrahierten Inhalt zurück, ohne Einleitung.' },
           { inline_data: { mime_type: 'image/jpeg', data: base64Jpeg } }
         ]
       }]
-    })
-  });
-  const json = await resp.json();
+    };
+    // Abschreiben braucht kaum Nachdenken: niedrige Denktiefe spart Zeit und Kosten
+    if (advanced && aiSupportsThinkingLevel(model)) {
+      body.generationConfig = { thinkingConfig: { thinkingLevel: 'low' } };
+    }
+    return body;
+  };
+
+  let { resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(true), 120000);
+  if (!resp.ok && resp.status === 400) {
+    ({ resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(false), 120000));
+  }
   if (!resp.ok) throw new Error(json.error?.message || 'Gemini Vision Fehler');
-  return json.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  return geminiAnswerText(json);
 }
 
 function resizeImageToBase64(file, maxDim, quality) {
@@ -1922,17 +1982,32 @@ function getAiConfig() {
   try { return JSON.parse(localStorage.getItem(AI_CONFIG_KEY) || '{}'); } catch (e) { return {}; }
 }
 
+function resolveAiModel(cfg) {
+  return AI_MODEL_OPTIONS.some(m => m.id === (cfg || {}).model) ? cfg.model : AI_DEFAULT_MODEL;
+}
+
 function openAiSettingsModal() {
   const cfg = getAiConfig();
   document.getElementById('geminiApiKeyInput').value = cfg.apiKey || '';
-  document.getElementById('geminiModelSelect').value = cfg.model || 'gemini-3.5-flash-lite';
+
+  const modelSel = document.getElementById('geminiModelSelect');
+  modelSel.innerHTML = AI_MODEL_OPTIONS.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('');
+  modelSel.value = resolveAiModel(cfg);
+
+  const thinkSel = document.getElementById('geminiThinkingSelect');
+  thinkSel.innerHTML = AI_THINKING_OPTIONS.map(o => `<option value="${o.id}">${escapeHtml(o.label)}</option>`).join('');
+  thinkSel.value = AI_THINKING_OPTIONS.some(o => o.id === cfg.thinking) ? cfg.thinking : 'high';
+
+  document.getElementById('aiProfileInput').value = cfg.profile || '';
   openModal('aiSettingsModal');
 }
 
 function saveAiSettings() {
   const apiKey = document.getElementById('geminiApiKeyInput').value.trim();
   const model = document.getElementById('geminiModelSelect').value;
-  localStorage.setItem(AI_CONFIG_KEY, JSON.stringify({ apiKey, model }));
+  const thinking = document.getElementById('geminiThinkingSelect').value;
+  const profile = document.getElementById('aiProfileInput').value.trim();
+  localStorage.setItem(AI_CONFIG_KEY, JSON.stringify({ apiKey, model, thinking, profile }));
   closeModal('aiSettingsModal');
   showToast('KI-Einstellungen lokal gespeichert.');
 }
@@ -1948,6 +2023,7 @@ function openAiAssistantModal(preselectCourseId = null, preselectLessonId = null
   if (document.getElementById('wsBlocksContainer').children.length === 0) {
     createBlankWorksheet();
   }
+  setPointsVisible(showPoints);
   openModal('aiAssistantModal');
 }
 
@@ -2001,10 +2077,12 @@ function renderAiContextLessons() {
 }
 
 function buildAiPromptPayload() {
+  const cfg = getAiConfig();
   const courseId = document.getElementById('aiCourseSelect').value;
   const course = state.courses.find(c => c.id === courseId);
   const type = document.getElementById('aiPresetType').value;
   const custom = document.getElementById('aiCustomPrompt').value.trim();
+  const withPoints = AI_POINT_PRESETS.includes(type);
 
   const selectedIds = Array.from(document.querySelectorAll('.ai-ctx-cb:checked')).map(cb => cb.value);
   const selectedLessons = state.lessons
@@ -2022,8 +2100,19 @@ function buildAiPromptPayload() {
   };
 
   let contextText = `KURS / KLASSENSTUFE: ${course ? course.name : 'Unbekannt'}\n`;
+  if (cfg.profile) contextText += `PROFIL DER LEHRKRAFT / SCHULE: ${cfg.profile}\n`;
   contextText += `AUFGABENTYP: ${typeDescriptions[type] || type}\n`;
+  contextText += `PUNKTE UND NOTENFELD: ${withPoints ? 'ja, vergib Punkte pro Aufgabe (Feld "points")' : 'nein, setze "points" bei allen Aufgaben auf 0'}\n`;
   if (custom) contextText += `BESONDERER WUNSCH DER LEHRKRAFT: ${custom}\n`;
+  const targetMinutes = getAiDurationMinutes();
+  if (targetMinutes) {
+    const pagesLo = Math.max(1, Math.floor(targetMinutes / 20));
+    const pagesHi = Math.max(pagesLo, Math.ceil(targetMinutes / 20));
+    const pagesText = pagesLo === pagesHi ? `${pagesLo}` : `${pagesLo}–${pagesHi}`;
+    contextText += `GEWÜNSCHTE BEARBEITUNGSDAUER: ca. ${targetMinutes} Minuten für eine durchschnittliche Schülerin bzw. einen durchschnittlichen Schüler der Klassenstufe (Richtwert für den Umfang: ca. ${pagesText} A4-Seiten). Diese Vorgabe hat Vorrang vor Zeitangaben im Aufgabentyp.\n`;
+  } else {
+    contextText += `GEWÜNSCHTE BEARBEITUNGSDAUER: keine Vorgabe, wähle einen für den Aufgabentyp üblichen Umfang.\n`;
+  }
 
   contextText += `\n--- BISHERIGE STUNDEN, LEHRWERKSSEITEN & GEDÄCHTNIS ---\n`;
   if (selectedLessons.length === 0) {
@@ -2043,29 +2132,94 @@ function buildAiPromptPayload() {
     });
   }
 
-  const systemInstruction = `Du bist ein erfahrener Fachdidaktiker und Schulbuchautor für deutsche Schulen (insbesondere Sekundarstufe I). Erstelle schülergerechte, motivierende, sprachlich präzise und sofort druckbare Unterrichtsmaterialien.
-Antworte AUSSCHLIESSLICH als valides JSON-Objekt (ohne Markdown-Codeblock-Rahmen) in genau diesem Format:
-{
-  "title": "Titel des Arbeitsblatts / der Stunde",
-  "pointsSummary": "Punkte: ____ / 20",
-  "blocks": [
-    {
-      "label": "Aufgabe 1 (5 Punkte)",
-      "html": "<p>Aufgabenstellung mit sauberem HTML (z. B. <b>fett</b>, Listen, oder <span class='blank-inline'></span> für Lücken)</p>",
-      "lines": 3,
-      "solutionHtml": "Musterlösung / Erwartungshorizont für diese Aufgabe"
-    }
-  ]
-}`;
+  const systemInstruction = `Du bist ein erfahrener Fachdidaktiker und Schulbuchautor für deutsche Schulen (Schwerpunkt Sekundarstufe I). Du erstellst sofort einsetzbare, fachlich korrekte und altersgerechte Unterrichtsmaterialien.
 
-  return { systemInstruction, contextText, course };
+QUALITÄTSREGELN
+- Fachliche Korrektheit hat Vorrang. Erfinde keine Fakten, Zitate oder Quellen. Rechne und prüfe alle Lösungen vor der Ausgabe nach.
+- Passe Sprache, Schwierigkeit und Umfang an die Klassenstufe aus dem Kursnamen an. Bei Fremdsprachen: Arbeitsanweisungen und Vokabular auf dem Lernstand der Stufe halten.
+- Bau ausschließlich auf dem auf, was laut Stundenkontext tatsächlich behandelt wurde. Setze nichts voraus, was nicht dort steht. Nutze Wortschatz, Strukturen und Beispiele aus den genannten Buchseiten und Materialien. Greife den Wiederholungsbedarf aus den Übergabenotizen gezielt auf.
+- Fehlen wichtige Informationen (z. B. Klassenstufe, Lernziel), triff eine sinnvolle Annahme und nenne sie kurz im Feld "notes".
+- Gliedere vom Einfachen zum Komplexen. Mische Aufgabentypen sinnvoll (Reproduktion, Anwendung, Transfer). Bei Klassenarbeiten nach Anforderungsbereichen I–III.
+- Formuliere Aufgabenstellungen vollständig, eindeutig und mit Beispiel, wo das Verständnis hilft. Keine vagen Aufträge wie "Übe das Thema".
+- Differenzierung: Eine Sternchen-Aufgabe (★) kennzeichnest du im Label.
+- Lösungen sind vollständig. Bei Freitext gibst du einen Erwartungshorizont mit den erwarteten Inhalten bzw. Bewertungskriterien an.
+
+UMFANG UND DAUER
+- Steht im Kontext eine GEWÜNSCHTE BEARBEITUNGSDAUER, plane die Aufgaben so, dass ihre geschätzten Zeiten zusammen etwa diese Dauer ergeben (Abweichung höchstens 10 %). Schätze realistisch für eine durchschnittliche Schülerin bzw. einen durchschnittlichen Schüler der Klassenstufe und trage die Zeit je Aufgabe in "minutes" ein.
+- Längere Materialien gliederst du in nachvollziehbare Teile (z. B. Teil A: Wiederholen, Teil B: Anwenden, Teil C: Transfer), steigerst die Schwierigkeit allmählich und variierst die Aufgabentypen. Fülle nichts mit Wiederholungen oder Leerlauf auf: Jede Aufgabe braucht einen eigenen Lernzweck.
+- Ohne Zeitvorgabe wählst du einen für den Aufgabentyp üblichen Umfang.
+
+ANTWORTFORMAT
+Antworte ausschließlich als JSON-Objekt (ohne Markdown-Rahmen) mit den Feldern:
+title (Titel), notes (Annahmen, sonst leer) und blocks. Jeder Eintrag in blocks hat: label (z. B. "Aufgabe 1: Lückentext", ohne Punkte), type, points (ganze Zahl), minutes (geschätzte Bearbeitungszeit in Minuten, ganze Zahl), html (Aufgabenstellung), lines (ganze Zahl) und solutionHtml (Lösung).
+
+AUFGABENTYPEN (Feld "type")
+info = Merkkasten oder Infotext, luecke = Lückentext, zuordnung = Zuordnung/Verbinden, auswahl = Multiple Choice/Ankreuzen, freitext = Schreibaufgabe oder Antwort in Sätzen, fehlersuche = Fehler finden und korrigieren, sonstige = alles andere.
+
+FORMAT UND LAYOUT
+- Du machst KEINE Layoutangaben. Das Layout übernimmt die App.
+- "lines" (Schreiblinien) nur bei freitext und fehlersuche, sonst 0. Bei freitext 2 bis 10 Zeilen je nach erwarteter Antwortlänge.
+- Lücken im Text schreibst du als <span class='blank-inline'></span>.
+- Erlaubtes HTML: p, b, i, u, br, ul, ol, li, table, tr, th, td, span. Keine Skripte, keine Styles, keine Bilder. Wiederhole die Aufgabenüberschrift nicht im html, die App druckt das label als Überschrift.
+- Punkte: Vergib Punkte pro Aufgabe nur, wenn im Kontext "PUNKTE UND NOTENFELD: ja" steht. Sonst überall 0. Die Gesamtpunktzahl berechnet die App.
+- Schreibe keine Namen von Schülerinnen und Schülern in die Materialien.`;
+
+  return { systemInstruction, contextText, course, type };
+}
+
+function aiSupportsThinkingLevel(model) {
+  return /^gemini-4-/.test(model || '');
+}
+
+/* Ein Aufruf an die Gemini-API (Key im Header, nicht in der URL) */
+async function geminiFetch(apiKey, model, body, timeoutMs = 300000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        signal: controller.signal,
+        body: JSON.stringify(body)
+      }
+    );
+    const json = await resp.json().catch(() => ({}));
+    return { resp, json };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* Nimmt nur die Antworttexte, keine Denk-Teile */
+function geminiAnswerText(json) {
+  if (json.promptFeedback?.blockReason) {
+    throw new Error('Anfrage von Gemini blockiert: ' + json.promptFeedback.blockReason);
+  }
+  const cand = json.candidates?.[0];
+  if (!cand) throw new Error('Keine Antwort von Gemini erhalten.');
+  if (cand.finishReason === 'MAX_TOKENS') {
+    throw new Error('Die Antwort wurde abgeschnitten. Bitte Denktiefe verringern oder weniger Stunden als Kontext wählen.');
+  }
+  const parts = cand.content?.parts || [];
+  return parts.filter(p => !p.thought && typeof p.text === 'string').map(p => p.text).join('');
+}
+
+function parseAiJson(rawText) {
+  const cleaned = String(rawText || '').replace(/^\s*```json\s*/i, '').replace(/```\s*$/i, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch (e) {
+    throw new Error('Die Antwort war kein gültiges JSON. Bitte erneut versuchen.');
+  }
 }
 
 async function runAiGeneration() {
   const aiCfg = getAiConfig();
   if (!aiCfg.apiKey) {
     openAiSettingsModal();
-    return showToast('Bitte zuerst deinen kostenlosen Google AI Studio API-Key eintragen.');
+    return showToast('Bitte zuerst deinen Google AI Studio API-Key eintragen.');
   }
 
   const btn = document.getElementById('aiGenerateBtn');
@@ -2074,50 +2228,176 @@ async function runAiGeneration() {
   status.style.display = 'block';
   status.textContent = '⏳ Gemini wertet deine Stunden, Buchseiten und Materialien aus und baut das Arbeitsblatt...';
 
-  const { systemInstruction, contextText, course } = buildAiPromptPayload();
+  const { systemInstruction, contextText, course, type } = buildAiPromptPayload();
+  const model = resolveAiModel(aiCfg);
+
+  const buildBody = (advanced) => {
+    // Hinweis: temperature/top_p/top_k werden bei Gemini 4 nicht gesetzt (Server ignoriert sie bzw. meldet Fehler).
+    const generationConfig = { responseMimeType: 'application/json' };
+    if (advanced) {
+      generationConfig.responseJsonSchema = AI_WORKSHEET_SCHEMA;
+      if (aiSupportsThinkingLevel(model)) {
+        generationConfig.thinkingConfig = { thinkingLevel: aiCfg.thinking || 'high' };
+      }
+    }
+    return {
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: contextText }] }],
+      generationConfig
+    };
+  };
 
   try {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aiCfg.model || 'gemini-3.5-flash-lite')}:generateContent?key=${encodeURIComponent(aiCfg.apiKey)}`;
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemInstruction }] },
-        contents: [{ parts: [{ text: contextText }] }],
-        generationConfig: {
-          response_mime_type: 'application/json',
-          temperature: 0.7
-        }
-      })
-    });
+    let { resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(true));
 
-    const json = await resp.json();
-    if (!resp.ok) throw new Error(json.error?.message || 'API-Fehler');
+    // Falls Schema oder Denktiefe-Feld abgelehnt werden: einmal ohne Zusatzoptionen erneut versuchen
+    if (!resp.ok && resp.status === 400) {
+      console.warn('Gemini 400 mit Schema/Denktiefe, Wiederholung ohne Zusatzoptionen:', json.error?.message);
+      ({ resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(false)));
+    }
+    if (!resp.ok) throw new Error(json.error?.message || `API-Fehler (${resp.status})`);
 
-    let rawText = json.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    rawText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    const parsed = JSON.parse(rawText);
+    const parsed = parseAiJson(geminiAnswerText(json));
+    const { totalMinutes } = renderGeneratedSheetInEditor(parsed, course, type);
 
-    renderGeneratedSheetInEditor(parsed, course);
-    status.textContent = '✅ Fertig! Du kannst jetzt direkt im Blatt klicken, Texte ändern, Kästen vergrößern oder Schreiblinien einfügen.';
+    const pages = estimateWorksheetPages();
+    const target = getAiDurationMinutes();
+    let info = `✅ Fertig! Umfang: ca. ${formatPages(pages.student)} A4-Seite(n) als Schülerblatt, ca. ${formatPages(pages.withSolutions)} mit Lösungen.`;
+    if (totalMinutes > 0) info += ` Geschätzte Bearbeitungszeit: ca. ${totalMinutes} Min.` + (target ? ` (Ziel: ${target} Min.)` : '') + '.';
+    const note = parsed.notes ? ` Hinweis der KI: ${parsed.notes}` : '';
+    status.textContent = info + ' Du kannst jetzt direkt im Blatt klicken und alles anpassen.' + note;
   } catch (err) {
-    status.textContent = '❌ Fehler: ' + (err.message || err);
+    const msg = err.name === 'AbortError'
+      ? 'Zeitüberschreitung (5 Minuten). Bitte erneut versuchen oder die Denktiefe senken.'
+      : (err.message || err);
+    status.textContent = '❌ Fehler: ' + msg;
   } finally {
     btn.disabled = false;
   }
 }
 
-function renderGeneratedSheetInEditor(parsed, course) {
+/* Entfernt Skripte, Event-Handler und Styles aus KI-HTML (template-HTML ist inert, es wird nichts ausgeführt) */
+function sanitizeAiHtml(html) {
+  const tpl = document.createElement('template');
+  tpl.innerHTML = String(html ?? '');
+  tpl.content.querySelectorAll('script,style,iframe,object,embed,link,meta,form,img,svg').forEach(el => el.remove());
+  tpl.content.querySelectorAll('*').forEach(el => {
+    Array.from(el.attributes).forEach(attr => {
+      const name = attr.name.toLowerCase();
+      if (name.startsWith('on') || name === 'style' || /^\s*javascript:/i.test(attr.value)) {
+        el.removeAttribute(attr.name);
+      }
+    });
+  });
+  return tpl.innerHTML;
+}
+
+function formatPoints(n) {
+  return String(n).replace('.', ',');
+}
+
+/* Gewünschte Bearbeitungsdauer aus dem Eingabefeld (leer = automatisch) */
+function getAiDurationMinutes() {
+  const el = document.getElementById('aiDurationInput');
+  const n = el ? parseInt(el.value, 10) : NaN;
+  if (!n || n < 1) return 0;
+  return Math.min(Math.max(n, 5), 180);
+}
+
+function setAiDuration(value) {
+  const el = document.getElementById('aiDurationInput');
+  if (el) el.value = value === '' ? '' : String(value);
+}
+
+/* Schätzt den Seitenumfang im Druck: Kopie des Blatts in A4-Satzbreite (186 mm) messen */
+function estimateWorksheetPages() {
+  const sheet = document.getElementById('printArea');
+  if (!sheet) return { student: 0, withSolutions: 0 };
+  const pageHeightPx = 273 * 96 / 25.4;   // A4 297 mm minus 2 x 12 mm Rand
+  const measure = (hideSolutions) => {
+    const clone = sheet.cloneNode(true);
+    clone.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    clone.removeAttribute('id');
+    clone.classList.add('print-measure');
+    clone.classList.toggle('hide-solutions', hideSolutions);
+    document.body.appendChild(clone);
+    const h = clone.getBoundingClientRect().height;
+    clone.remove();
+    return h / pageHeightPx;
+  };
+  return { student: measure(true), withSolutions: measure(false) };
+}
+
+/* Gedruckte Seiten = Messwert aufgerundet (in Tests mit echten PDF-Seitenzahlen identisch) */
+function formatPages(x) {
+  return String(Math.max(1, Math.ceil(x)));
+}
+
+function renderGeneratedSheetInEditor(parsed, course, presetType) {
   document.getElementById('wsHeaderSubject').textContent = course ? course.name : 'Unterrichtsmaterial';
   document.getElementById('wsHeaderTitle').textContent = parsed.title || 'Arbeitsblatt';
-  document.getElementById('wsHeaderPoints').textContent = parsed.pointsSummary || 'Punkte: ____ / ____';
+
+  const blocks = Array.isArray(parsed.blocks) ? parsed.blocks : [];
+  const totalPoints = blocks.reduce((sum, b) => sum + (Number(b.points) > 0 ? Number(b.points) : 0), 0);
+  const totalMinutes = blocks.reduce((sum, b) => sum + (Number(b.minutes) > 0 ? Number(b.minutes) : 0), 0);
+  document.getElementById('wsHeaderPoints').textContent =
+    totalPoints > 0 ? `Punkte: ____ / ${formatPoints(totalPoints)}` : 'Punkte: ____ / ____';
 
   const container = document.getElementById('wsBlocksContainer');
   container.innerHTML = '';
-  (parsed.blocks || []).forEach(b => {
-    addWorksheetBlock(b.label || 'Aufgabe', b.html || '<p>Aufgabentext...</p>', b.lines || 0, b.solutionHtml || '');
+
+  blocks.forEach(b => {
+    const type = AI_BLOCK_TYPES.includes(b.type) ? b.type : 'sonstige';
+    const lines = AI_LINE_TYPES.includes(type)
+      ? Math.min(Math.max(parseInt(b.lines, 10) || 0, 0), 12)
+      : 0;
+    addWorksheetBlock(
+      b.label || 'Aufgabe',
+      sanitizeAiHtml(b.html) || '<p>Aufgabentext...</p>',
+      lines,
+      sanitizeAiHtml(b.solutionHtml),
+      { points: Number(b.points) || 0, type, minutes: Number(b.minutes) || 0 }
+    );
   });
+
+  setPointsVisible(AI_POINT_PRESETS.includes(presetType));
+  return { totalPoints, totalMinutes };
 }
+
+/* ---------- Punkte / Notenfeld ein- und ausblenden ---------- */
+
+function setPointsVisible(on) {
+  showPoints = !!on;
+  const sheet = document.getElementById('printArea');
+  if (sheet) sheet.classList.toggle('hide-points', !showPoints);
+  const btn = document.getElementById('togglePointsBtn');
+  if (btn) {
+    btn.textContent = showPoints ? '🔢 Punkte & Note: Sichtbar' : '🔢 Punkte & Note: Ausgeblendet';
+    btn.className = showPoints ? 'btn btn-xs btn-success' : 'btn btn-xs';
+  }
+}
+
+function togglePointsView() {
+  setPointsVisible(!showPoints);
+}
+
+/* Summe der Aufgabenpunkte in die Kopfzeile übernehmen */
+function recalcWorksheetPoints() {
+  let sum = 0;
+  document.querySelectorAll('#wsBlocksContainer .ws-points').forEach(el => {
+    const n = parseFloat(el.textContent.replace(',', '.'));
+    if (n > 0) sum += n;
+  });
+  const header = document.getElementById('wsHeaderPoints');
+  if (header && sum > 0) header.textContent = `Punkte: ____ / ${formatPoints(sum)}`;
+}
+
+/* Wer eine Punktzahl an einer Aufgabe ändert, bekommt die Summe automatisch aktualisiert */
+document.addEventListener('keyup', () => {
+  const node = window.getSelection && window.getSelection().anchorNode;
+  const el = node && (node.nodeType === 1 ? node : node.parentElement);
+  if (el && el.closest && el.closest('#wsBlocksContainer .ws-points')) recalcWorksheetPoints();
+});
 
 function copySmartPromptFallback() {
   const { systemInstruction, contextText } = buildAiPromptPayload();
@@ -2130,24 +2410,32 @@ function copySmartPromptFallback() {
 function createBlankWorksheet() {
   const container = document.getElementById('wsBlocksContainer');
   container.innerHTML = '';
-  addWorksheetBlock('Aufgabe 1 (Infotext / Impuls)', '<p>Klicke hier hinein, um den Text direkt zu bearbeiten...</p>', 0, 'Lösungshinweis...');
-  addWorksheetBlock('Aufgabe 2 (Freitext-Aufgabe)', '<p>Beantworte die folgenden Fragen in ganzen Sätzen:</p>', 4, 'Musterlösung...');
+  addWorksheetBlock('Aufgabe 1', '<p>Klicke hier hinein, um den Text direkt zu bearbeiten...</p>', 0, 'Lösungshinweis...', { type: 'info' });
+  addWorksheetBlock('Aufgabe 2', '<p>Beantworte die folgenden Fragen in ganzen Sätzen:</p>', 4, 'Musterlösung...', { type: 'freitext' });
 }
 
-function addWorksheetBlock(label = 'Neue Aufgabe', innerHtml = '<p>Aufgabenstellung hier eingeben...</p>', lineCount = 2, solutionHtml = 'Musterlösung hier eingeben...') {
+function addWorksheetBlock(label = 'Neue Aufgabe', innerHtml = '<p>Aufgabenstellung hier eingeben...</p>', lineCount = 2, solutionHtml = 'Musterlösung hier eingeben...', opts = {}) {
   const container = document.getElementById('wsBlocksContainer');
   const block = document.createElement('div');
   block.className = 'ws-block';
   block.style.minHeight = '110px';
+  if (opts.type) block.dataset.type = opts.type;
 
   let linesHtml = '';
   if (lineCount > 0) {
     linesHtml = `<div class="writing-lines-wrap">${'<div class="writing-line"></div>'.repeat(lineCount)}</div>`;
   }
 
+  const typeLabel = AI_BLOCK_TYPE_LABELS[opts.type] || 'Aufgabe';
+  const pointsHtml = opts.points > 0
+    ? `<span class="ws-points ws-points-tag">${formatPoints(opts.points)} P.</span>`
+    : '';
+  // Die Überschrift steht im druckbaren Bereich. Die Leiste oben (no-print) zeigt nur den Aufgabentyp.
+  const headHtml = `<div class="ws-task-head"><strong>${escapeHtml(label)}</strong>${pointsHtml}</div>`;
+
   block.innerHTML = `
     <div class="ws-block-controls no-print">
-      <span contenteditable="true" style="font-weight:700; color:#334155;">${escapeHtml(label)}</span>
+      <span contenteditable="true" style="font-weight:700; color:#334155;">${escapeHtml(typeLabel)}${opts.minutes > 0 ? ` · ca. ${opts.minutes} Min.` : ''}</span>
       <div style="display:flex; gap:4px; flex-wrap:wrap;">
         <button type="button" class="btn btn-xs" onclick="resizeWsBlock(this, 36)" title="Aufgabenfeld vergrößern">+ Höher</button>
         <button type="button" class="btn btn-xs" onclick="resizeWsBlock(this, -36)" title="Aufgabenfeld verkleinern">- Kompakter</button>
@@ -2158,7 +2446,7 @@ function addWorksheetBlock(label = 'Neue Aufgabe', innerHtml = '<p>Aufgabenstell
         <button type="button" class="btn btn-danger btn-xs" onclick="this.closest('.ws-block').remove()">✕</button>
       </div>
     </div>
-    <div class="ws-block-body" contenteditable="true">${innerHtml}${linesHtml}</div>
+    <div class="ws-block-body" contenteditable="true">${headHtml}${innerHtml}${linesHtml}</div>
     <div class="ws-solution-box" contenteditable="true"><strong>Lösung / Erwartung:</strong> ${solutionHtml}</div>
   `;
   container.appendChild(block);
@@ -2305,6 +2593,7 @@ function createAssessmentFromWorksheet() {
   const course = state.courses.find(c => c.id === courseId);
   if (!course) return;
   const title = document.getElementById('wsHeaderTitle').textContent.trim() || 'Test / Klassenarbeit';
+  recalcWorksheetPoints();
   const ptsText = document.getElementById('wsHeaderPoints').textContent;
   const maxMatch = ptsText.match(/\/\s*(\d+(?:[.,]\d+)?)/);
   const maxPts = maxMatch ? parseFloat(maxMatch[1].replace(',', '.')) : 20;
@@ -2332,7 +2621,7 @@ function exportWorksheetDoc() {
   const docHtml = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
     <head><meta charset='utf-8'><title>${escapeHtml(title)}</title>
-    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}</style>
+    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}${showPoints ? '' : ' .ws-points{display:none;}'}${showSolutions ? '' : ' .ws-solution-box{display:none;}'}</style>
     </head><body>${content}</body></html>
   `;
   const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });

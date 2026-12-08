@@ -900,23 +900,124 @@ tfoot td {
   }
 }
 
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
 @media print {
-  body * {
-    visibility: hidden;
+  html, body {
+    background: #fff !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
-  #printArea, #printArea * {
-    visibility: visible;
+
+  /* Alles außer dem geöffneten KI-Editor entfernen. Mit display:none statt visibility
+     entstehen keine Leerseiten, und das Blatt darf über mehrere Seiten laufen. */
+  body > *:not(#aiAssistantModal) {
+    display: none !important;
   }
-  #printArea {
-    position: fixed;
-    left: 0;
-    top: 0;
-    width: 100%;
-    border: none;
-    box-shadow: none;
-    padding: 10mm;
+
+  #aiAssistantModal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: none !important;
+    padding: 0 !important;
   }
+
+  #aiAssistantModal .modal {
+    max-width: none !important;
+    width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+  }
+
   .no-print {
     display: none !important;
   }
+
+  .a4-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+
+  /* Aufgaben nicht mitten im Kasten trennen, Überschrift nicht allein am Seitenende */
+  .ws-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .ws-task-head,
+  .a4-header-box,
+  .a4-meta-grid {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .ws-solution-box,
+  .writing-line {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* Unsichtbare Kopie zum Schätzen der Seitenzahl (A4-Satzbreite) */
+.print-measure {
+  position: absolute !important;
+  left: -10000px;
+  top: 0;
+  width: 186mm !important;
+  border: none !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  pointer-events: none;
+}
+
+.print-measure .no-print {
+  display: none !important;
+}
+
+/* Punkte, Notenfeld und Aufgabenüberschriften im Arbeitsblatt */
+.a4-sheet.hide-points .ws-points {
+  display: none;
+}
+
+.ws-task-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.ws-points-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+}
+
+/* Listen im Arbeitsblatt: Nummern und Punkte nicht am Rand abschneiden */
+.ws-block-body ol,
+.ws-block-body ul,
+.ws-solution-box ol,
+.ws-solution-box ul {
+  padding-left: 22px;
+  margin: 4px 0;
+}
+
+.ws-block-body p {
+  margin: 0 0 6px;
 }
