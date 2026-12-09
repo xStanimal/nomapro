@@ -12,6 +12,7 @@ Daten in `localStorage`, optionaler Cloud-Sync über Supabase. UI-Sprache: Deuts
 - `style.css` – Layout, Notentabelle, Planer, A4-Editor (`.a4-sheet`, `.ws-block`),
   Druckregeln (`@page`, `@media print`), `.print-measure` zur Seitenschätzung.
 - `app.js` – gesamte Logik in `/* ==== */`-Abschnitten.
+- `figures.js` – Grafiken im Arbeitsblatt (wird vor `app.js` geladen, Funktionen global).
 
 ## Wichtige Funktionen in app.js
 
@@ -49,6 +50,19 @@ Daten in `localStorage`, optionaler Cloud-Sync über Supabase. UI-Sprache: Deuts
   API-Key im Header (nicht in der URL), Key nur lokal in `localStorage`.
 - Standardmodell: `gemini-4-hydrogen` (`AI_DEFAULT_MODEL`); Auswahl in `AI_MODEL_OPTIONS`.
 - Arbeitsblätter kommen als JSON (`AI_WORKSHEET_SCHEMA`); KI-HTML immer via `sanitizeAiHtml`.
+
+## Grafiken (figures.js)
+
+- Die KI liefert pro Aufgabe optional `figure: { kind, size, caption, specJson }`, nie SVG.
+  Die App zeichnet daraus SVG (nur `createElementNS` + `textContent`, kein innerHTML mit KI-Daten).
+- Typen in `FIGURE_KINDS` (chart, climate, timeline, diagram, coordinates, numberline);
+  Prompt-Beschreibung in `FIGURE_PROMPT_GUIDE` – bei neuem Typ beides plus Schema-Enum pflegen.
+- Daten liegen in `<figure class="ws-figure" data-figure="…">`; beim Laden gespeicherter Blätter
+  wird mit `rerenderAllFigures` neu gezeichnet (gespeichertes SVG wird verworfen).
+- Lückenbeschriftungen: `.fig-stu` (nur Schülerblatt), `.fig-sol` (nur Lösung).
+- SVG-Breite 700 Einheiten = 186 mm; Größenstufen begrenzen die Höhe (`FIGURE_SIZES`).
+- Standard S/W-tauglich, `.ws-color` am `#printArea` schaltet Farbe ein.
+- Formeln nur über `compileMathExpr` (eigener Parser, kein eval).
 
 ## Druck: Arbeitsblätter auf A4
 

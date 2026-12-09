@@ -90,7 +90,18 @@ const AI_WORKSHEET_SCHEMA = {
           html: { type: 'string', description: 'Aufgabenstellung als einfaches HTML.' },
           lines: { type: 'integer', description: 'Anzahl Schreiblinien, nur bei freitext/fehlersuche, sonst 0.' },
           minutes: { type: 'integer', description: 'Geschätzte Bearbeitungszeit dieser Aufgabe in Minuten für eine durchschnittliche Schülerin bzw. einen durchschnittlichen Schüler.' },
-          solutionHtml: { type: 'string', description: 'Vollständige Musterlösung bzw. Erwartungshorizont.' }
+          solutionHtml: { type: 'string', description: 'Vollständige Musterlösung bzw. Erwartungshorizont.' },
+          figure: {
+            type: 'object',
+            description: 'Optionale Grafik zur Aufgabe. Die App zeichnet sie aus den Daten in specJson.',
+            properties: {
+              kind: { type: 'string', enum: ['chart', 'climate', 'timeline', 'diagram', 'coordinates', 'numberline'] },
+              size: { type: 'string', enum: ['small', 'medium', 'large'] },
+              caption: { type: 'string', description: 'Kurze Bildunterschrift, darf leer sein.' },
+              specJson: { type: 'string', description: 'Die Grafikdaten als JSON-Text im Format des gewählten kind.' }
+            },
+            required: ['kind', 'specJson']
+          }
         },
         required: ['label', 'type', 'html', 'solutionHtml']
       }
@@ -2149,7 +2160,7 @@ UMFANG UND DAUER
 
 ANTWORTFORMAT
 Antworte ausschließlich als JSON-Objekt (ohne Markdown-Rahmen) mit den Feldern:
-title (Titel), notes (Annahmen, sonst leer) und blocks. Jeder Eintrag in blocks hat: label (z. B. "Aufgabe 1: Lückentext", ohne Punkte), type, points (ganze Zahl), minutes (geschätzte Bearbeitungszeit in Minuten, ganze Zahl), html (Aufgabenstellung), lines (ganze Zahl) und solutionHtml (Lösung).
+title (Titel), notes (Annahmen, sonst leer) und blocks. Jeder Eintrag in blocks hat: label (z. B. "Aufgabe 1: Lückentext", ohne Punkte), type, points (ganze Zahl), minutes (geschätzte Bearbeitungszeit in Minuten, ganze Zahl), html (Aufgabenstellung), lines (ganze Zahl), solutionHtml (Lösung) und optional figure (Grafik, siehe unten).
 
 AUFGABENTYPEN (Feld "type")
 info = Merkkasten oder Infotext, luecke = Lückentext, zuordnung = Zuordnung/Verbinden, auswahl = Multiple Choice/Ankreuzen, freitext = Schreibaufgabe oder Antwort in Sätzen, fehlersuche = Fehler finden und korrigieren, sonstige = alles andere.
@@ -2158,9 +2169,11 @@ FORMAT UND LAYOUT
 - Du machst KEINE Layoutangaben. Das Layout übernimmt die App.
 - "lines" (Schreiblinien) nur bei freitext und fehlersuche, sonst 0. Bei freitext 2 bis 10 Zeilen je nach erwarteter Antwortlänge.
 - Lücken im Text schreibst du als <span class='blank-inline'></span>.
-- Erlaubtes HTML: p, b, i, u, br, ul, ol, li, table, tr, th, td, span. Keine Skripte, keine Styles, keine Bilder. Wiederhole die Aufgabenüberschrift nicht im html, die App druckt das label als Überschrift.
+- Erlaubtes HTML: p, b, i, u, br, ul, ol, li, table, tr, th, td, span. Keine Skripte, keine Styles, keine Bilder und kein SVG im html. Grafiken nur über das Feld "figure". Wiederhole die Aufgabenüberschrift nicht im html, die App druckt das label als Überschrift.
 - Punkte: Vergib Punkte pro Aufgabe nur, wenn im Kontext "PUNKTE UND NOTENFELD: ja" steht. Sonst überall 0. Die Gesamtpunktzahl berechnet die App.
-- Schreibe keine Namen von Schülerinnen und Schülern in die Materialien.`;
+- Schreibe keine Namen von Schülerinnen und Schülern in die Materialien.
+
+${FIGURE_PROMPT_GUIDE}`;
 
   return { systemInstruction, contextText, course, type };
 }
@@ -2401,10 +2414,11 @@ function renderGeneratedSheetInEditor(parsed, course, presetType) {
       sanitizeAiHtml(b.html) || '<p>Aufgabentext...</p>',
       lines,
       sanitizeAiHtml(b.solutionHtml),
-      { points: Number(b.points) || 0, type, minutes: Number(b.minutes) || 0 }
+      { points: Number(b.points) || 0, type, minutes: Number(b.minutes) || 0, figure: normalizeAiFigure(b.figure) }
     );
   });
 
+  refreshFigureWarnings(container);
   setPointsVisible(AI_POINT_PRESETS.includes(presetType));
   return { totalPoints, totalMinutes };
 }
@@ -2465,6 +2479,7 @@ function addWorksheetBlock(label = 'Neue Aufgabe', innerHtml = '<p>Aufgabenstell
   block.className = 'ws-block';
   block.style.minHeight = '110px';
   if (opts.type) block.dataset.type = opts.type;
+  if (/★/.test(label)) block.classList.add('ws-star');
 
   let linesHtml = '';
   if (lineCount > 0) {
@@ -2494,7 +2509,38 @@ function addWorksheetBlock(label = 'Neue Aufgabe', innerHtml = '<p>Aufgabenstell
     <div class="ws-block-body" contenteditable="true">${headHtml}${innerHtml}${linesHtml}</div>
     <div class="ws-solution-box" contenteditable="true"><strong>Lösung / Erwartung:</strong> ${solutionHtml}</div>
   `;
+  if (opts.figure) {
+    const body = block.querySelector('.ws-block-body');
+    body.insertBefore(createFigureElement(opts.figure), body.querySelector('.writing-lines-wrap'));
+  }
   container.appendChild(block);
+}
+
+/* Beispieldaten für eine von Hand eingefügte Grafik; anpassen über „Bearbeiten" */
+const FIGURE_TEMPLATES = {
+  coordinates: { xMin: -5, xMax: 5, yMin: -4, yMax: 6, xStep: 1, yStep: 1, functions: [{ expr: '0.5*x^2 - 2', label: 'f' }], points: [] },
+  chart: { type: 'bar', title: 'Titel', categories: ['A', 'B', 'C'], series: [{ name: 'Reihe 1', values: [3, 5, 2] }], unit: '', yLabel: '', showValues: true },
+  climate: { station: 'Berlin', elevation: 34, location: 'Deutschland, 52° N', temperature: [0.6, 1.4, 4.8, 9.6, 14.3, 17.7, 19.7, 19.3, 15.1, 10.1, 5.2, 1.6], precipitation: [42, 33, 40, 31, 53, 58, 59, 59, 42, 35, 39, 50] },
+  timeline: { start: 1900, end: 2000, events: [{ year: 1914, label: 'Ereignis A' }, { year: 1949, label: 'Ereignis B' }], periods: [] },
+  diagram: { layout: 'top-down', nodes: [{ id: 'a', label: 'Oben', emphasis: true }, { id: 'b', label: 'Links' }, { id: 'c', label: 'Rechts' }], edges: [{ from: 'a', to: 'b' }, { from: 'a', to: 'c' }] },
+  numberline: { min: 0, max: 10, step: 1, marks: [{ value: 3, label: 'A', blank: false }] }
+};
+
+function insertFigureTemplate(kind) {
+  if (!kind || !FIGURE_TEMPLATES[kind]) return;
+  const sel = window.getSelection();
+  const anchorEl = sel && sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+  let body = anchorEl && anchorEl.closest ? anchorEl.closest('#wsBlocksContainer .ws-block-body') : null;
+  if (!body) {
+    const bodies = document.querySelectorAll('#wsBlocksContainer .ws-block-body');
+    body = bodies[bodies.length - 1];
+  }
+  if (!body) return showToast('Bitte zuerst einen Aufgabenkasten anlegen.');
+  const fig = { kind, size: 'medium', caption: '', spec: JSON.parse(JSON.stringify(FIGURE_TEMPLATES[kind])) };
+  const el = createFigureElement(fig);
+  body.insertBefore(el, body.querySelector('.writing-lines-wrap'));
+  refreshFigureWarnings(body);
+  openFigureEditor(el.querySelector('.ws-figure-tools button'));
 }
 
 function resizeWsBlock(btn, deltaPx) {
@@ -2629,7 +2675,11 @@ function loadSavedMaterialIntoEditor(matIdx) {
   const lId = editingLessonDraft.id;
   closeModal('lessonModal');
   openAiAssistantModal(cId, lId);
-  document.getElementById('printArea').innerHTML = mat.html;
+  const sheet = document.getElementById('printArea');
+  sheet.innerHTML = mat.html;
+  rerenderAllFigures(sheet);
+  refreshFigureWarnings(sheet);
+  setWorksheetColor(sheet.classList.contains('ws-color'));
   showToast(`„${mat.title}“ im Editor geöffnet.`);
 }
 
@@ -2666,7 +2716,7 @@ function exportWorksheetDoc() {
   const docHtml = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
     <head><meta charset='utf-8'><title>${escapeHtml(title)}</title>
-    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}${showPoints ? '' : ' .ws-points{display:none;}'}${showSolutions ? '' : ' .ws-solution-box{display:none;}'}</style>
+    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .no-print{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}${showPoints ? '' : ' .ws-points{display:none;}'}${showSolutions ? '' : ' .ws-solution-box{display:none;}'}</style>
     </head><body>${content}</body></html>
   `;
   const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
