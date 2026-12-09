@@ -71,6 +71,18 @@ const AI_BLOCK_TYPE_LABELS = {
 const AI_LINE_TYPES = ['freitext', 'fehlersuche'];   // nur hier werden Schreiblinien gedruckt
 const AI_POINT_PRESETS = ['test', 'exam'];            // nur hier sind Punkte standardmäßig an
 
+const AI_FIGURE_SCHEMA = {
+  type: 'object',
+  description: 'Optionale Grafik zur Aufgabe. Die App zeichnet sie aus den Daten in specJson.',
+  properties: {
+    kind: { type: 'string', enum: Object.keys(FIGURE_KINDS) },
+    size: { type: 'string', enum: ['small', 'medium', 'large'] },
+    caption: { type: 'string', description: 'Kurze Bildunterschrift, darf leer sein.' },
+    specJson: { type: 'string', description: 'Die Grafikdaten als JSON-Text im Format des gewählten kind.' }
+  },
+  required: ['kind', 'specJson']
+};
+
 const AI_WORKSHEET_SCHEMA = {
   type: 'object',
   properties: {
@@ -90,7 +102,8 @@ const AI_WORKSHEET_SCHEMA = {
           html: { type: 'string', description: 'Aufgabenstellung als einfaches HTML.' },
           lines: { type: 'integer', description: 'Anzahl Schreiblinien, nur bei freitext/fehlersuche, sonst 0.' },
           minutes: { type: 'integer', description: 'Geschätzte Bearbeitungszeit dieser Aufgabe in Minuten für eine durchschnittliche Schülerin bzw. einen durchschnittlichen Schüler.' },
-          solutionHtml: { type: 'string', description: 'Vollständige Musterlösung bzw. Erwartungshorizont.' }
+          solutionHtml: { type: 'string', description: 'Vollständige Musterlösung bzw. Erwartungshorizont.' },
+          figure: AI_FIGURE_SCHEMA
         },
         required: ['label', 'type', 'html', 'solutionHtml']
       }
@@ -2149,7 +2162,7 @@ UMFANG UND DAUER
 
 ANTWORTFORMAT
 Antworte ausschließlich als JSON-Objekt (ohne Markdown-Rahmen) mit den Feldern:
-title (Titel), notes (Annahmen, sonst leer) und blocks. Jeder Eintrag in blocks hat: label (z. B. "Aufgabe 1: Lückentext", ohne Punkte), type, points (ganze Zahl), minutes (geschätzte Bearbeitungszeit in Minuten, ganze Zahl), html (Aufgabenstellung), lines (ganze Zahl) und solutionHtml (Lösung).
+title (Titel), notes (Annahmen, sonst leer) und blocks. Jeder Eintrag in blocks hat: label (z. B. "Aufgabe 1: Lückentext", ohne Punkte), type, points (ganze Zahl), minutes (geschätzte Bearbeitungszeit in Minuten, ganze Zahl), html (Aufgabenstellung), lines (ganze Zahl), solutionHtml (Lösung) und optional figure (Grafik, siehe unten).
 
 AUFGABENTYPEN (Feld "type")
 info = Merkkasten oder Infotext, luecke = Lückentext, zuordnung = Zuordnung/Verbinden, auswahl = Multiple Choice/Ankreuzen, freitext = Schreibaufgabe oder Antwort in Sätzen, fehlersuche = Fehler finden und korrigieren, sonstige = alles andere.
@@ -2158,9 +2171,11 @@ FORMAT UND LAYOUT
 - Du machst KEINE Layoutangaben. Das Layout übernimmt die App.
 - "lines" (Schreiblinien) nur bei freitext und fehlersuche, sonst 0. Bei freitext 2 bis 10 Zeilen je nach erwarteter Antwortlänge.
 - Lücken im Text schreibst du als <span class='blank-inline'></span>.
-- Erlaubtes HTML: p, b, i, u, br, ul, ol, li, table, tr, th, td, span. Keine Skripte, keine Styles, keine Bilder. Wiederhole die Aufgabenüberschrift nicht im html, die App druckt das label als Überschrift.
+- Erlaubtes HTML: p, b, i, u, br, ul, ol, li, table, tr, th, td, span. Keine Skripte, keine Styles, keine Bilder und kein SVG im html. Grafiken nur über das Feld "figure". Wiederhole die Aufgabenüberschrift nicht im html, die App druckt das label als Überschrift.
 - Punkte: Vergib Punkte pro Aufgabe nur, wenn im Kontext "PUNKTE UND NOTENFELD: ja" steht. Sonst überall 0. Die Gesamtpunktzahl berechnet die App.
-- Schreibe keine Namen von Schülerinnen und Schülern in die Materialien.`;
+- Schreibe keine Namen von Schülerinnen und Schülern in die Materialien.
+
+${getFigurePromptGuide()}`;
 
   return { systemInstruction, contextText, course, type };
 }
@@ -2300,7 +2315,9 @@ async function runAiGeneration() {
     if (!resp.ok) throw new Error(json.error?.message || `API-Fehler (${resp.status})`);
 
     const parsed = parseAiJson(geminiAnswerText(json));
+    await ensureFigureAssets((parsed.blocks || []).map(b => b && b.figure && b.figure.kind));
     const { totalMinutes } = renderGeneratedSheetInEditor(parsed, course, type);
+    const repair = await repairProblemFigures(aiCfg, model, systemInstruction, (msg) => { status.textContent = msg; });
 
     const pages = estimateWorksheetPages();
     const target = getAiDurationMinutes();
@@ -2310,7 +2327,8 @@ async function runAiGeneration() {
     const fallbackNote = usedFallback
       ? `⚠️ Notlösung: ${aiModelLabel(model)} war ausgelastet, dieses Blatt wurde mit dem einfacheren Modell ${aiModelLabel(AI_FALLBACK_MODEL)} erstellt – bitte genau prüfen oder später erneut generieren. `
       : '';
-    status.textContent = fallbackNote + info + ' Du kannst jetzt direkt im Blatt klicken und alles anpassen.' + note;
+    const repairNote = repair.tried ? ` Grafiken automatisch nachgebessert: ${repair.fixed} von ${repair.tried}.` : '';
+    status.textContent = fallbackNote + info + repairNote + ' Du kannst jetzt direkt im Blatt klicken und alles anpassen.' + note;
   } catch (err) {
     const msg = err.name === 'AbortError'
       ? 'Zeitüberschreitung (5 Minuten). Bitte erneut versuchen oder die Denktiefe senken.'
@@ -2318,6 +2336,122 @@ async function runAiGeneration() {
     status.textContent = '❌ Fehler: ' + msg;
   } finally {
     btn.disabled = false;
+  }
+}
+
+/* ---------- Grafiken mit der KI nachbessern oder neu erstellen ---------- */
+
+function brokenAiFigure(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return { kind: 'broken', size: 'medium', caption: '', spec: {}, raw: { kind: String(raw.kind || ''), specJson: String(raw.specJson || '').slice(0, 20000) } };
+}
+
+/* Text der Aufgabe ohne Bedienelemente und Grafikbeschriftungen */
+function worksheetBlockText(block) {
+  const clone = block.querySelector('.ws-block-body').cloneNode(true);
+  clone.querySelectorAll('figure, .no-print').forEach(el => el.remove());
+  return clone.innerText.replace(/\s+/g, ' ').trim().slice(0, 1500);
+}
+
+/* tasks: [{ el, problem, wish }] → ersetzt die Grafiken; liefert Anzahl erfolgreich ersetzter */
+async function aiRewriteFigures(aiCfg, model, systemInstruction, tasks, onStatus) {
+  const items = tasks.map((t, i) => {
+    const data = readFigureData(t.el) || {};
+    const block = t.el.closest('.ws-block');
+    return {
+      index: i,
+      aufgabe: block ? (block.querySelector('.ws-task-head strong')?.textContent || '') + ': ' + worksheetBlockText(block) : '',
+      bisherigeGrafik: data.kind === 'broken' ? data.raw : { kind: data.kind, size: data.size, caption: data.caption, specJson: JSON.stringify(data.spec) },
+      problem: t.problem || '',
+      wunsch: t.wish || ''
+    };
+  });
+  const schema = {
+    type: 'object',
+    properties: {
+      figures: {
+        type: 'array',
+        items: { type: 'object', properties: { index: { type: 'integer' }, figure: AI_FIGURE_SCHEMA }, required: ['index', 'figure'] }
+      }
+    },
+    required: ['figures']
+  };
+  const prompt = `Überarbeite die folgenden Grafiken eines Arbeitsblatts. Behebe die genannten Probleme bzw. setze den Wunsch der Lehrkraft um. Halte dich exakt an die Datenformate aus den Regeln (Abschnitt GRAFIKEN). Wähle einen anderen kind, wenn der bisherige nicht passt. Antworte als JSON {"figures":[{"index":…,"figure":{kind,size,caption,specJson}}]}.\n\n${JSON.stringify(items, null, 1)}`;
+  const buildBody = (advanced, m) => {
+    const generationConfig = { responseMimeType: 'application/json' };
+    if (advanced) {
+      generationConfig.responseJsonSchema = schema;
+      if (aiSupportsThinkingLevel(m)) generationConfig.thinkingConfig = { thinkingLevel: aiCfg.thinking || 'high' };
+    }
+    return {
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig
+    };
+  };
+  const { resp, json } = await geminiGenerate(aiCfg.apiKey, model, buildBody, 180000, onStatus);
+  if (!resp.ok) throw new Error(json.error?.message || `API-Fehler (${resp.status})`);
+  const parsed = parseAiJson(geminiAnswerText(json));
+  const results = Array.isArray(parsed.figures) ? parsed.figures : [];
+  await ensureFigureAssets(results.map(r => r && r.figure && r.figure.kind));
+  let fixed = 0;
+  results.forEach(r => {
+    const t = tasks[Number(r.index)];
+    const fig = r && normalizeAiFigure(r.figure);
+    if (!t || !fig) return;
+    t.el.dataset.figure = JSON.stringify(fig);
+    renderFigureInto(t.el);
+    refreshFigureWarnings(t.el.parentElement);
+    if (!t.el.classList.contains('ws-figure-error') && !t.el.querySelector('.ws-figure-warn')) fixed++;
+  });
+  return fixed;
+}
+
+/* Nach dem Generieren: Grafiken mit Fehlern oder Layoutwarnungen einmal von der KI nachbessern lassen */
+async function repairProblemFigures(aiCfg, model, systemInstruction, onStatus) {
+  const tasks = [];
+  document.querySelectorAll('#wsBlocksContainer figure.ws-figure').forEach(el => {
+    if (el.classList.contains('ws-figure-loading')) return;
+    const err = el.querySelector('.ws-figure-errmsg');
+    const warn = el.querySelector('.ws-figure-warn');
+    if (el.classList.contains('ws-figure-error') || err || warn) {
+      tasks.push({ el, problem: (err || warn || el).textContent.replace(/^⚠️\s*/, '').slice(0, 300) });
+    }
+  });
+  if (!tasks.length) return { tried: 0, fixed: 0 };
+  if (onStatus) onStatus(`🛠️ ${tasks.length} Grafik(en) mit Problemen – die KI bessert sie nach…`);
+  try {
+    const fixed = await aiRewriteFigures(aiCfg, model, systemInstruction, tasks, onStatus);
+    return { tried: tasks.length, fixed };
+  } catch (e) {
+    console.warn('Nachbesserung fehlgeschlagen:', e);
+    return { tried: tasks.length, fixed: 0 };
+  }
+}
+
+/* Knopf „🔄 KI" an einer Grafik */
+async function regenerateFigureWithAi(btn) {
+  const el = btn.closest('figure.ws-figure');
+  const aiCfg = getAiConfig();
+  if (!aiCfg.apiKey) {
+    openAiSettingsModal();
+    return showToast('Bitte zuerst deinen Google AI Studio API-Key eintragen.');
+  }
+  const wish = prompt('Was soll an der Grafik anders werden?\n(z. B. „mehr Lücken", „als Karte statt Schaubild", „Werte von 2023") – leer lassen für eine neue Variante');
+  if (wish === null) return;
+  const { systemInstruction } = buildAiPromptPayload();
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '⏳';
+  try {
+    const n = await aiRewriteFigures(aiCfg, resolveAiModel(aiCfg), systemInstruction,
+      [{ el, wish: wish.trim() || 'Erstelle eine neue, gut passende Variante dieser Grafik.' }], null);
+    showToast(n ? 'Grafik aktualisiert.' : 'Die KI hat keine verwendbare Grafik geliefert – bitte erneut versuchen.');
+  } catch (e) {
+    showToast('Fehler: ' + (e.message || e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
   }
 }
 
@@ -2366,11 +2500,43 @@ function estimateWorksheetPages() {
     clone.classList.add('print-measure');
     clone.classList.toggle('hide-solutions', hideSolutions);
     document.body.appendChild(clone);
-    const h = clone.getBoundingClientRect().height;
+    const pages = simulatePageBreaks(clone, pageHeightPx);
     clone.remove();
-    return h / pageHeightPx;
+    return pages;
   };
   return { student: measure(true), withSolutions: measure(false) };
+}
+
+/* Aufgabenkästen werden im Druck nicht getrennt (break-inside: avoid). Deshalb wie der Browser
+   Zeile für Zeile auf Seiten verteilen: passt ein Kasten nicht mehr, beginnt eine neue Seite. */
+function simulatePageBreaks(sheet, pageH) {
+  const sheetTop = sheet.getBoundingClientRect().top;
+  const blocks = Array.from(sheet.querySelectorAll('#wsBlocksContainer > .ws-block, .ws-blocks-grid > .ws-block'));
+  if (!blocks.length) return sheet.getBoundingClientRect().height / pageH;
+  const rects = blocks.map(b => b.getBoundingClientRect());
+  const headerH = rects[0].top - sheetTop;
+  // Kästen nebeneinander (halbe Breite) bilden eine Zeile
+  const rows = [];
+  rects.forEach(r => {
+    const row = rows.find(x => Math.abs(x.top - r.top) < 2);
+    if (row) row.h = Math.max(row.h, r.height);
+    else rows.push({ top: r.top, h: r.height });
+  });
+  rows.sort((x, y) => x.top - y.top);
+  const gap = rows.length > 1 ? Math.max(0, rows[1].top - (rows[0].top + rows[0].h)) : 0;
+  let pages = 1;
+  let used = headerH;
+  rows.forEach(row => {
+    if (used > 0 && used + row.h > pageH) { pages++; used = 0; }
+    if (row.h > pageH) {            // zu großer Kasten wird doch getrennt
+      pages += Math.floor(row.h / pageH);
+      used = row.h % pageH;
+    } else {
+      used += row.h;
+    }
+    used += gap;
+  });
+  return pages - 1 + Math.min(1, used / pageH);
 }
 
 /* Gedruckte Seiten = Messwert aufgerundet (in Tests mit echten PDF-Seitenzahlen identisch) */
@@ -2401,10 +2567,11 @@ function renderGeneratedSheetInEditor(parsed, course, presetType) {
       sanitizeAiHtml(b.html) || '<p>Aufgabentext...</p>',
       lines,
       sanitizeAiHtml(b.solutionHtml),
-      { points: Number(b.points) || 0, type, minutes: Number(b.minutes) || 0 }
+      { points: Number(b.points) || 0, type, minutes: Number(b.minutes) || 0, figure: normalizeAiFigure(b.figure) || brokenAiFigure(b.figure) }
     );
   });
 
+  refreshFigureWarnings(container);
   setPointsVisible(AI_POINT_PRESETS.includes(presetType));
   return { totalPoints, totalMinutes };
 }
@@ -2465,6 +2632,7 @@ function addWorksheetBlock(label = 'Neue Aufgabe', innerHtml = '<p>Aufgabenstell
   block.className = 'ws-block';
   block.style.minHeight = '110px';
   if (opts.type) block.dataset.type = opts.type;
+  if (/★/.test(label)) block.classList.add('ws-star');
 
   let linesHtml = '';
   if (lineCount > 0) {
@@ -2494,7 +2662,38 @@ function addWorksheetBlock(label = 'Neue Aufgabe', innerHtml = '<p>Aufgabenstell
     <div class="ws-block-body" contenteditable="true">${headHtml}${innerHtml}${linesHtml}</div>
     <div class="ws-solution-box" contenteditable="true"><strong>Lösung / Erwartung:</strong> ${solutionHtml}</div>
   `;
+  if (opts.figure) {
+    const body = block.querySelector('.ws-block-body');
+    body.insertBefore(createFigureElement(opts.figure), body.querySelector('.writing-lines-wrap'));
+  }
   container.appendChild(block);
+}
+
+/* Beispieldaten für eine von Hand eingefügte Grafik; anpassen über „Bearbeiten" */
+const FIGURE_TEMPLATES = {
+  coordinates: { xMin: -5, xMax: 5, yMin: -4, yMax: 6, xStep: 1, yStep: 1, functions: [{ expr: '0.5*x^2 - 2', label: 'f' }], points: [] },
+  chart: { type: 'bar', title: 'Titel', categories: ['A', 'B', 'C'], series: [{ name: 'Reihe 1', values: [3, 5, 2] }], unit: '', yLabel: '', showValues: true },
+  climate: { station: 'Berlin', elevation: 34, location: 'Deutschland, 52° N', temperature: [0.6, 1.4, 4.8, 9.6, 14.3, 17.7, 19.7, 19.3, 15.1, 10.1, 5.2, 1.6], precipitation: [42, 33, 40, 31, 53, 58, 59, 59, 42, 35, 39, 50] },
+  timeline: { start: 1900, end: 2000, events: [{ year: 1914, label: 'Ereignis A' }, { year: 1949, label: 'Ereignis B' }], periods: [] },
+  diagram: { layout: 'top-down', nodes: [{ id: 'a', label: 'Oben', emphasis: true }, { id: 'b', label: 'Links' }, { id: 'c', label: 'Rechts' }], edges: [{ from: 'a', to: 'b' }, { from: 'a', to: 'c' }] },
+  numberline: { min: 0, max: 10, step: 1, marks: [{ value: 3, label: 'A', blank: false }] }
+};
+
+function insertFigureTemplate(kind) {
+  if (!kind || !FIGURE_TEMPLATES[kind]) return;
+  const sel = window.getSelection();
+  const anchorEl = sel && sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+  let body = anchorEl && anchorEl.closest ? anchorEl.closest('#wsBlocksContainer .ws-block-body') : null;
+  if (!body) {
+    const bodies = document.querySelectorAll('#wsBlocksContainer .ws-block-body');
+    body = bodies[bodies.length - 1];
+  }
+  if (!body) return showToast('Bitte zuerst einen Aufgabenkasten anlegen.');
+  const fig = { kind, size: 'medium', caption: '', spec: JSON.parse(JSON.stringify(FIGURE_TEMPLATES[kind])) };
+  const el = createFigureElement(fig);
+  body.insertBefore(el, body.querySelector('.writing-lines-wrap'));
+  refreshFigureWarnings(body);
+  openFigureEditor(el.querySelector('.ws-figure-tools button'));
 }
 
 function resizeWsBlock(btn, deltaPx) {
@@ -2629,7 +2828,11 @@ function loadSavedMaterialIntoEditor(matIdx) {
   const lId = editingLessonDraft.id;
   closeModal('lessonModal');
   openAiAssistantModal(cId, lId);
-  document.getElementById('printArea').innerHTML = mat.html;
+  const sheet = document.getElementById('printArea');
+  sheet.innerHTML = mat.html;
+  rerenderAllFigures(sheet);
+  refreshFigureWarnings(sheet);
+  setWorksheetColor(sheet.classList.contains('ws-color'));
   showToast(`„${mat.title}“ im Editor geöffnet.`);
 }
 
@@ -2666,7 +2869,7 @@ function exportWorksheetDoc() {
   const docHtml = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
     <head><meta charset='utf-8'><title>${escapeHtml(title)}</title>
-    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}${showPoints ? '' : ' .ws-points{display:none;}'}${showSolutions ? '' : ' .ws-solution-box{display:none;}'}</style>
+    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .no-print{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}${showPoints ? '' : ' .ws-points{display:none;}'}${showSolutions ? '' : ' .ws-solution-box{display:none;}'}</style>
     </head><body>${content}</body></html>
   `;
   const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });

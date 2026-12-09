@@ -1021,3 +1021,463 @@ tfoot td {
 .ws-block-body p {
   margin: 0 0 6px;
 }
+
+/* =========================================================
+   ARBEITSBLATT-LAYOUT (Standard: S/W-tauglich, .ws-color = farbig)
+   ========================================================= */
+.a4-sheet {
+  --ws-accent: #1f2937;
+  --ws-accent-soft: #f3f4f6;
+  --ws-accent-line: #9ca3af;
+  --ws-info-bg: #f3f4f6;
+  --ws-star: #1f2937;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+.a4-sheet.ws-color {
+  --ws-accent: #4338ca;
+  --ws-accent-soft: #eef2ff;
+  --ws-accent-line: #a5b4fc;
+  --ws-info-bg: #eff6ff;
+  --ws-star: #b45309;
+}
+
+.a4-sheet .a4-header-box {
+  border-bottom: 3px solid var(--ws-accent);
+}
+
+.a4-sheet #wsHeaderSubject {
+  display: inline-block;
+  color: var(--ws-accent) !important;
+  letter-spacing: 0.06em;
+}
+
+.a4-sheet #wsHeaderTitle {
+  font-size: 22px !important;
+  line-height: 1.2;
+  margin-top: 2px;
+}
+
+.a4-sheet .a4-meta-grid {
+  background: var(--ws-accent-soft);
+  border: 1px solid var(--ws-accent-line);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+
+.a4-sheet .ws-block {
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--ws-accent-line);
+  border-radius: 6px;
+}
+
+.a4-sheet .ws-task-head {
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 3px;
+}
+
+.a4-sheet .ws-task-head strong {
+  color: var(--ws-accent);
+  font-size: 14.5px;
+}
+
+/* Merk- und Infokästen */
+.a4-sheet .ws-block[data-type="info"] {
+  background: var(--ws-info-bg);
+  border: 1.5px solid var(--ws-accent);
+  border-left-width: 6px;
+}
+
+.a4-sheet .ws-block[data-type="info"] .ws-task-head {
+  border-bottom-color: var(--ws-accent-line);
+}
+
+/* Sternchenaufgaben */
+.a4-sheet .ws-block.ws-star {
+  border-left-style: double;
+  border-left-width: 6px;
+  border-left-color: var(--ws-star);
+}
+
+.a4-sheet .ws-block-body table {
+  border-collapse: collapse;
+  margin: 6px 0;
+  width: 100%;
+  font-size: 13px;
+}
+
+.a4-sheet .ws-block-body th,
+.a4-sheet .ws-block-body td {
+  border: 1px solid #94a3b8;
+  padding: 4px 7px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.a4-sheet .ws-block-body th {
+  background: var(--ws-accent-soft);
+}
+
+/* =========================================================
+   GRAFIKEN (SVG aus figures.js)
+   ========================================================= */
+.ws-figure {
+  margin: 8px 0 6px;
+  padding: 0;
+  text-align: center;
+  position: relative;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.ws-figure-canvas > svg {
+  display: block;
+  margin: 0 auto;
+  height: auto;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.ws-figure figcaption {
+  font-size: 11.5px;
+  font-style: italic;
+  color: #475569;
+  margin-top: 4px;
+}
+
+.ws-figure-tools {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 3px;
+  font-size: 11px;
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+
+.ws-figure:hover .ws-figure-tools,
+.ws-figure:focus-within .ws-figure-tools {
+  opacity: 1;
+}
+
+.ws-figure-kind {
+  margin-right: auto;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.ws-figure-warn,
+.ws-figure-errmsg {
+  font-size: 11.5px;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px dashed #f59e0b;
+  border-radius: 5px;
+  padding: 4px 7px;
+  margin-top: 4px;
+  text-align: left;
+}
+
+.ws-figure-error {
+  border: 1px dashed #f59e0b;
+  border-radius: 6px;
+  padding: 6px;
+}
+
+/* Lösungsansicht in Grafiken */
+.a4-sheet.hide-solutions .fig-sol { display: none; }
+.a4-sheet:not(.hide-solutions) .fig-stu { display: none; }
+
+/* Grundfarben (S/W) */
+.ws-figure-svg text { fill: #111827; }
+.ws-figure-svg .fig-muted { fill: #4b5563; }
+.ws-figure-svg .fig-axis-title { fill: #111827; }
+.ws-figure-svg .fig-grid { stroke: #d1d5db; stroke-width: 0.8; fill: none; }
+.ws-figure-svg .fig-axis { stroke: #374151; stroke-width: 1.2; fill: none; }
+.ws-figure-svg .fig-axis-strong { stroke: #111827; stroke-width: 1.6; }
+.ws-figure-svg .fig-arrowhead { fill: #111827; stroke: none; }
+.ws-figure-svg .fig-outline { fill: none; stroke: #9ca3af; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.ws-figure-svg .fig-blank-line { stroke: #111827; stroke-width: 1.1; }
+.ws-figure-svg .fig-sol-text { fill: #15803d; font-weight: 400 !important; }
+.ws-figure-svg .fig-on-bar { fill: #111827; stroke: #fff; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
+
+/* Datenreihen: Graustufen mit klaren Helligkeitsstufen, Linien zusätzlich gestrichelt */
+.ws-figure-svg .fig-s1 { fill: #27272a; stroke: #27272a; }
+.ws-figure-svg .fig-s2 { fill: #a1a1aa; stroke: #71717a; }
+.ws-figure-svg .fig-s3 { fill: #52525b; stroke: #52525b; }
+.ws-figure-svg .fig-s4 { fill: #d4d4d8; stroke: #a1a1aa; }
+.ws-figure-svg .fig-s5 { fill: #71717a; stroke: #3f3f46; }
+.ws-figure-svg .fig-s6 { fill: #e4e4e7; stroke: #a1a1aa; }
+.ws-figure-svg .fig-bar { stroke: #fff; stroke-width: 0.8; }
+.ws-figure-svg .fig-slice { stroke: #fff; stroke-width: 1.5; }
+.ws-figure-svg .fig-line,
+.ws-figure-svg .fig-plot { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.ws-figure-svg .fig-line.fig-s2, .ws-figure-svg .fig-plot.fig-s2 { stroke-dasharray: 8 5; }
+.ws-figure-svg .fig-line.fig-s3, .ws-figure-svg .fig-plot.fig-s3 { stroke-dasharray: 2 4; }
+.ws-figure-svg .fig-line.fig-s4, .ws-figure-svg .fig-plot.fig-s4 { stroke-dasharray: 10 4 2 4; }
+.ws-figure-svg .fig-line.fig-s5, .ws-figure-svg .fig-plot.fig-s5 { stroke-dasharray: 4 3; }
+.ws-figure-svg .fig-dot { stroke: #fff; stroke-width: 1; }
+.ws-figure-svg .fig-plot-label { stroke: #fff; stroke-width: 3px; paint-order: stroke; }
+
+/* Klimadiagramm */
+.ws-figure-svg .fig-prec { fill: #a1a1aa; stroke: none; }
+.ws-figure-svg .fig-temp { fill: none; stroke: #111827; stroke-width: 2.2; }
+.ws-figure-svg .fig-temp-dot { fill: #111827; }
+
+/* Zeitstrahl */
+.ws-figure-svg .fig-period { fill: #e5e7eb; stroke: #6b7280; stroke-width: 1; }
+.ws-figure-svg .fig-event-box { fill: #fff; stroke: #9ca3af; stroke-width: 1; }
+.ws-figure-svg .fig-event-dot { fill: #111827; stroke: #fff; stroke-width: 1.5; }
+.ws-figure-svg .fig-leader { stroke: #6b7280; stroke-width: 1; stroke-dasharray: 2 2; }
+
+/* Schaubild */
+.ws-figure-svg .fig-node { fill: #fff; stroke: #374151; stroke-width: 1.4; }
+.ws-figure-svg .fig-node-em { fill: #e5e7eb; stroke: #111827; stroke-width: 2; }
+.ws-figure-svg .fig-node.fig-g1 { fill: #f3f4f6; }
+.ws-figure-svg .fig-node.fig-g2 { fill: #e5e7eb; }
+.ws-figure-svg .fig-node.fig-g3 { fill: #fafafa; stroke-width: 2.2; }
+.ws-figure-svg .fig-node.fig-g4 { fill: #d1d5db; }
+.ws-figure-svg .fig-node.fig-g5 { fill: #f9fafb; stroke-width: 2.2; }
+.ws-figure-svg .fig-edge { stroke: #374151; stroke-width: 1.4; fill: none; }
+.ws-figure-svg .fig-dashed { stroke-dasharray: 5 4; }
+.ws-figure-svg .fig-edge-label-bg { fill: #fff; stroke: none; }
+.ws-figure-svg .fig-tag-bg { fill: #fff; stroke: #9ca3af; stroke-width: 0.8; }
+
+/* Koordinatensystem / Zahlenstrahl */
+.ws-figure-svg .fig-shape { fill: rgba(17, 24, 39, 0.08); stroke: #111827; stroke-width: 1.6; }
+.ws-figure-svg polyline.fig-shape,
+.ws-figure-svg line.fig-shape { fill: none; }
+.ws-figure-svg .fig-point { stroke: #111827; stroke-width: 2; }
+.ws-figure-svg .fig-mark { fill: #111827; }
+.ws-figure-svg .fig-mark-line { stroke: #111827; stroke-width: 1.4; }
+
+/* Farbvariante */
+.ws-color .ws-figure-svg .fig-s1 { fill: #2563eb; stroke: #2563eb; }
+.ws-color .ws-figure-svg .fig-s2 { fill: #f97316; stroke: #ea580c; }
+.ws-color .ws-figure-svg .fig-s3 { fill: #16a34a; stroke: #16a34a; }
+.ws-color .ws-figure-svg .fig-s4 { fill: #a855f7; stroke: #9333ea; }
+.ws-color .ws-figure-svg .fig-s5 { fill: #e11d48; stroke: #e11d48; }
+.ws-color .ws-figure-svg .fig-s6 { fill: #0891b2; stroke: #0891b2; }
+.ws-color .ws-figure-svg .fig-line,
+.ws-color .ws-figure-svg .fig-plot { stroke-dasharray: none; }
+.ws-color .ws-figure-svg .fig-bar { stroke: #fff; }
+.ws-color .ws-figure-svg .fig-plot-label { stroke: #fff; }
+.ws-color .ws-figure-svg .fig-prec { fill: #60a5fa; }
+.ws-color .ws-figure-svg .fig-temp { stroke: #dc2626; }
+.ws-color .ws-figure-svg .fig-temp-dot { fill: #dc2626; }
+.ws-color .ws-figure-svg .fig-temp-text { fill: #b91c1c; }
+.ws-color .ws-figure-svg .fig-prec-text { fill: #1d4ed8; }
+.ws-color .ws-figure-svg .fig-period { fill: #e0e7ff; stroke: #6366f1; }
+.ws-color .ws-figure-svg .fig-event-dot { fill: #4338ca; }
+.ws-color .ws-figure-svg .fig-event-box { stroke: #a5b4fc; }
+.ws-color .ws-figure-svg .fig-node { stroke: #4338ca; }
+.ws-color .ws-figure-svg .fig-node-em { fill: #e0e7ff; stroke: #3730a3; }
+.ws-color .ws-figure-svg .fig-node.fig-g1 { fill: #dbeafe; }
+.ws-color .ws-figure-svg .fig-node.fig-g2 { fill: #dcfce7; }
+.ws-color .ws-figure-svg .fig-node.fig-g3 { fill: #fef3c7; stroke-width: 1.4; }
+.ws-color .ws-figure-svg .fig-node.fig-g4 { fill: #fce7f3; }
+.ws-color .ws-figure-svg .fig-node.fig-g5 { fill: #e0f2fe; stroke-width: 1.4; }
+.ws-color .ws-figure-svg .fig-shape { fill: rgba(37, 99, 235, 0.12); stroke: #1d4ed8; }
+.ws-color .ws-figure-svg .fig-point { stroke: #dc2626; }
+.ws-color .ws-figure-svg .fig-mark { fill: #dc2626; }
+.ws-color .ws-figure-svg .fig-mark-line { stroke: #dc2626; }
+
+/* Bearbeiten-Dialog für Grafiken */
+.fig-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+}
+
+.fig-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  flex: 1 1 180px;
+  min-width: 140px;
+}
+
+.fig-field-check {
+  flex-direction: row;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+  font-weight: 400;
+}
+
+.fig-field-group {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--purple, #7c3aed);
+  border-top: 1px solid #e5e7eb;
+  padding-top: 6px;
+  margin-top: 4px;
+}
+
+@media print {
+  .ws-figure-tools,
+  .ws-figure-warn,
+  .ws-figure-errmsg {
+    display: none !important;
+  }
+  .ws-figure-error {
+    display: none !important;
+  }
+  .ws-figure {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}
+
+/* ---------- Karten ---------- */
+.ws-figure-svg .fig-map-sea { fill: #f3f4f6; stroke: none; }
+.ws-figure-svg .fig-map-land { fill: #ffffff; stroke: #6b7280; stroke-width: 0.6; stroke-linejoin: round; }
+.ws-figure-svg .fig-map-other { fill: #f9fafb; stroke: #9ca3af; }
+.ws-figure-svg .fig-map-state { fill: #ffffff; stroke: #6b7280; stroke-width: 0.7; stroke-linejoin: round; }
+.ws-figure-svg .fig-map-h1 { fill: #9ca3af; }
+.ws-figure-svg .fig-map-h2 { fill: #d1d5db; }
+.ws-figure-svg .fig-map-h3 { fill: #6b7280; }
+.ws-figure-svg .fig-map-h4 { fill: #e5e7eb; stroke: #111827; stroke-width: 1.4; }
+.ws-figure-svg .fig-map-h5 { fill: #4b5563; }
+.ws-figure-svg .fig-map-lake { fill: #e5e7eb; stroke: #9ca3af; stroke-width: 0.5; }
+.ws-figure-svg .fig-map-river { fill: none; stroke: #6b7280; stroke-width: 1.1; stroke-linejoin: round; }
+.ws-figure-svg .fig-map-frame { fill: none; stroke: #374151; stroke-width: 1; }
+.ws-figure-svg .fig-map-label { fill: #111827; stroke: #fff; stroke-width: 3px; paint-order: stroke; stroke-linejoin: round; }
+.ws-figure-svg .fig-map-place { fill: #111827; stroke: #fff; stroke-width: 1; }
+.ws-figure-svg .fig-map-place-dot { fill: #fff; }
+.ws-figure-svg .fig-map-battle { stroke: #111827; stroke-width: 2.2; }
+.ws-figure-svg path.fig-map-route,
+.ws-figure-svg line.fig-map-route { fill: none; stroke-width: 2.6; stroke-linecap: round; }
+.ws-figure-svg .fig-map-routehead { stroke: none; }
+.ws-figure-svg .fig-r1 { stroke: #111827; fill: #111827; }
+.ws-figure-svg .fig-r2 { stroke: #4b5563; fill: #4b5563; stroke-dasharray: 8 4; }
+.ws-figure-svg .fig-r3 { stroke: #111827; fill: #111827; stroke-dasharray: 2 4; }
+.ws-figure-svg .fig-r4 { stroke: #6b7280; fill: #6b7280; stroke-dasharray: 10 4 2 4; }
+.ws-figure-svg .fig-r5 { stroke: #374151; fill: #374151; }
+.ws-figure-svg .fig-map-routehead.fig-r2, .ws-figure-svg .fig-map-routehead.fig-r3, .ws-figure-svg .fig-map-routehead.fig-r4 { stroke-dasharray: none; }
+.ws-figure-svg .fig-map-scalebg { fill: rgba(255, 255, 255, 0.85); stroke: none; }
+.ws-figure-svg .fig-map-scale-dark { fill: #111827; }
+.ws-figure-svg .fig-map-scale-light { fill: #fff; stroke: #111827; stroke-width: 0.8; }
+
+.ws-color .ws-figure-svg .fig-map-sea { fill: #dbeafe; }
+.ws-color .ws-figure-svg .fig-map-land { fill: #fefce8; stroke: #78716c; }
+.ws-color .ws-figure-svg .fig-map-other { fill: #f5f5f4; }
+.ws-color .ws-figure-svg .fig-map-state { fill: #fefce8; }
+.ws-color .ws-figure-svg .fig-map-h1 { fill: #fdba74; }
+.ws-color .ws-figure-svg .fig-map-h2 { fill: #86efac; }
+.ws-color .ws-figure-svg .fig-map-h3 { fill: #c4b5fd; }
+.ws-color .ws-figure-svg .fig-map-h4 { fill: #fde047; stroke: #78716c; stroke-width: 0.6; }
+.ws-color .ws-figure-svg .fig-map-h5 { fill: #f9a8d4; }
+.ws-color .ws-figure-svg .fig-map-lake { fill: #bfdbfe; stroke: #60a5fa; }
+.ws-color .ws-figure-svg .fig-map-river { stroke: #3b82f6; }
+.ws-color .ws-figure-svg .fig-r1 { stroke: #dc2626; fill: #dc2626; }
+.ws-color .ws-figure-svg .fig-r2 { stroke: #2563eb; fill: #2563eb; }
+.ws-color .ws-figure-svg .fig-r3 { stroke: #16a34a; fill: #16a34a; }
+.ws-color .ws-figure-svg .fig-r4 { stroke: #9333ea; fill: #9333ea; }
+.ws-color .ws-figure-svg .fig-r5 { stroke: #ea580c; fill: #ea580c; }
+
+/* ---------- Schaltpläne ---------- */
+.ws-figure-svg .fig-wire { stroke: #111827; stroke-width: 1.6; stroke-linecap: square; }
+.ws-figure-svg .fig-comp { fill: #fff; stroke: #111827; stroke-width: 1.8; }
+.ws-figure-svg .fig-comp-open { fill: none; stroke: #111827; stroke-width: 1.6; }
+.ws-figure-svg .fig-comp-line { stroke: #111827; stroke-width: 1.8; }
+.ws-figure-svg .fig-comp-thick { stroke-width: 4.5; }
+.ws-figure-svg .fig-comp-line-thin { stroke: #111827; stroke-width: 1.1; }
+.ws-figure-svg .fig-comp-dot { fill: #111827; }
+
+/* ---------- Skizzen ---------- */
+.ws-figure-svg .fig-sk { fill: #fff; stroke: #111827; stroke-width: 1.4; stroke-linejoin: round; }
+.ws-figure-svg .fig-sk-thin { fill: none; stroke: #374151; stroke-width: 0.8; }
+.ws-figure-svg .fig-sk-dark { fill: #374151; stroke: #111827; stroke-width: 1; }
+.ws-figure-svg .fig-sk-membrane { fill: none; stroke: #374151; stroke-width: 1; }
+.ws-figure-svg .fig-sk-wall { stroke-width: 3.5; fill: #f9fafb; }
+.ws-figure-svg .fig-sk-vacuole { fill: #f3f4f6; stroke-dasharray: 4 2; }
+.ws-figure-svg .fig-sk-nucleus { fill: #d1d5db; }
+.ws-figure-svg .fig-sk-chloro { fill: #9ca3af; }
+.ws-figure-svg .fig-sk-mito { fill: #e5e7eb; }
+.ws-figure-svg .fig-sk-er { fill: none; stroke: #4b5563; stroke-width: 1.4; }
+.ws-figure-svg .fig-sk-cell { fill: #f9fafb; }
+.ws-figure-svg .fig-sk-stem, .ws-figure-svg .fig-sk-style { fill: none; stroke: #111827; stroke-width: 4; stroke-linecap: round; }
+.ws-figure-svg .fig-sk-filament { fill: none; stroke: #111827; stroke-width: 1.6; }
+.ws-figure-svg .fig-sk-petal { fill: #f3f4f6; }
+.ws-figure-svg .fig-sk-sepal { fill: #9ca3af; }
+.ws-figure-svg .fig-sk-ovary { fill: #e5e7eb; }
+.ws-figure-svg .fig-sk-anther { fill: #6b7280; }
+.ws-figure-svg .fig-sk-retina { fill: none; stroke: #6b7280; stroke-width: 2.5; stroke-dasharray: 3 2; }
+.ws-figure-svg .fig-sk-sclera { fill: #f9fafb; stroke-width: 2.2; }
+.ws-figure-svg .fig-sk-cornea { fill: none; stroke-width: 2; }
+.ws-figure-svg .fig-sk-iris { fill: none; stroke: #111827; stroke-width: 5; }
+.ws-figure-svg .fig-sk-lens { fill: #e5e7eb; }
+.ws-figure-svg .fig-sk-nerve { fill: #d1d5db; }
+.ws-figure-svg .fig-sk-yellow { fill: #9ca3af; }
+.ws-figure-svg .fig-sk-ray { fill: none; stroke: #9ca3af; stroke-width: 0.8; stroke-dasharray: 4 3; }
+.ws-figure-svg .fig-sk-heart { fill: #f3f4f6; stroke-width: 2.2; }
+.ws-figure-svg .fig-sk-wall-line { fill: none; stroke: #111827; stroke-width: 3; }
+.ws-figure-svg .fig-sk-valve { fill: none; stroke: #111827; stroke-width: 2; }
+.ws-figure-svg .fig-sk-artery { fill: #9ca3af; }
+.ws-figure-svg .fig-sk-artery2 { fill: #d1d5db; }
+.ws-figure-svg .fig-sk-vein, .ws-figure-svg .fig-sk-vein2 { fill: #e5e7eb; }
+.ws-figure-svg .fig-sk-cuticle { fill: #6b7280; stroke-width: 0.6; }
+.ws-figure-svg .fig-sk-epi { fill: #fff; stroke-width: 0.9; }
+.ws-figure-svg .fig-sk-palisade { fill: #f3f4f6; stroke-width: 0.9; }
+.ws-figure-svg .fig-sk-chloro-dot { fill: #6b7280; }
+.ws-figure-svg .fig-sk-spongy { fill: #f9fafb; stroke-width: 0.9; }
+.ws-figure-svg .fig-sk-bundle { fill: #e5e7eb; }
+.ws-figure-svg .fig-sk-xylem { fill: #9ca3af; }
+.ws-figure-svg .fig-sk-guard { fill: #d1d5db; }
+.ws-figure-svg .fig-sk-dendrite, .ws-figure-svg .fig-sk-axon { fill: none; stroke: #111827; stroke-width: 2.4; stroke-linecap: round; }
+.ws-figure-svg .fig-sk-myelin { fill: #e5e7eb; }
+.ws-figure-svg .fig-leader-solid { fill: none; stroke: #374151; stroke-width: 0.9; }
+.ws-figure-svg .fig-anchor { fill: #111827; }
+
+.ws-color .ws-figure-svg .fig-sk-chloro, .ws-color .ws-figure-svg .fig-sk-chloro-dot { fill: #4ade80; }
+.ws-color .ws-figure-svg .fig-sk-nucleus { fill: #c4b5fd; }
+.ws-color .ws-figure-svg .fig-sk-vacuole { fill: #dbeafe; }
+.ws-color .ws-figure-svg .fig-sk-mito { fill: #fed7aa; }
+.ws-color .ws-figure-svg .fig-sk-wall { fill: #ecfccb; }
+.ws-color .ws-figure-svg .fig-sk-cell { fill: #fff7ed; }
+.ws-color .ws-figure-svg .fig-sk-petal { fill: #fbcfe8; }
+.ws-color .ws-figure-svg .fig-sk-sepal { fill: #86efac; }
+.ws-color .ws-figure-svg .fig-sk-anther { fill: #facc15; }
+.ws-color .ws-figure-svg .fig-sk-ovary { fill: #bbf7d0; }
+.ws-color .ws-figure-svg .fig-sk-heart { fill: #fee2e2; }
+.ws-color .ws-figure-svg .fig-sk-artery, .ws-color .ws-figure-svg .fig-sk-artery2 { fill: #f87171; }
+.ws-color .ws-figure-svg .fig-sk-vein, .ws-color .ws-figure-svg .fig-sk-vein2 { fill: #93c5fd; }
+.ws-color .ws-figure-svg .fig-sk-palisade { fill: #dcfce7; }
+.ws-color .ws-figure-svg .fig-sk-spongy { fill: #f0fdf4; }
+.ws-color .ws-figure-svg .fig-sk-iris { stroke: #0e7490; }
+.ws-color .ws-figure-svg .fig-sk-lens { fill: #e0f2fe; }
+.ws-color .ws-figure-svg .fig-sk-myelin { fill: #fef3c7; }
+
+/* ---------- Strukturformeln (SmilesDrawer): im S/W-Modus alles schwarz ---------- */
+.ws-figure-svg .fig-mol text { font: 11pt Arial, Helvetica, sans-serif; }
+.ws-figure-svg .fig-mol .sub, .ws-figure-svg .fig-mol tspan.sub { font-size: 7pt; }
+.a4-sheet:not(.ws-color) .ws-figure-svg .fig-mol line,
+.a4-sheet:not(.ws-color) .ws-figure-svg .fig-mol path,
+.a4-sheet:not(.ws-color) .ws-figure-svg .fig-mol polygon { stroke: #111827 !important; }
+.a4-sheet:not(.ws-color) .ws-figure-svg .fig-mol polygon { fill: #111827 !important; }
+.a4-sheet:not(.ws-color) .ws-figure-svg .fig-mol text,
+.a4-sheet:not(.ws-color) .ws-figure-svg .fig-mol tspan { fill: #111827 !important; }
+/* Kartenfeld und Molekülrahmen schneiden ab */
+.ws-figure-svg svg[overflow="hidden"] { overflow: hidden; }
+
+/* KI-Skizze */
+.ws-figure-note {
+  font-size: 11.5px;
+  color: #1d4ed8;
+  background: #eff6ff;
+  border: 1px dashed #93c5fd;
+  border-radius: 5px;
+  padding: 4px 7px;
+  margin-top: 4px;
+  text-align: left;
+}
+@media print {
+  .ws-figure-note { display: none !important; }
+}
