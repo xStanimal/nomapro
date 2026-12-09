@@ -1633,7 +1633,7 @@ async function extractTextFromImageViaGemini(file) {
   const base64Jpeg = await resizeImageToBase64(file, 1400, 0.82);
   const model = resolveAiModel(aiCfg);
 
-  const buildBody = (advanced) => {
+  const buildBody = (advanced, model) => {
     const body = {
       contents: [{
         role: 'user',
@@ -1650,11 +1650,9 @@ async function extractTextFromImageViaGemini(file) {
     return body;
   };
 
-  let { resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(true), 120000);
-  if (!resp.ok && resp.status === 400) {
-    ({ resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(false), 120000));
-  }
+  const { resp, json, usedFallback } = await geminiGenerate(aiCfg.apiKey, model, buildBody, 120000, showToast);
   if (!resp.ok) throw new Error(json.error?.message || 'Gemini Vision Fehler');
+  if (usedFallback) showToast(`⚠️ Text mit dem einfacheren Notfall-Modell ${aiModelLabel(AI_FALLBACK_MODEL)} ausgelesen – bitte kurz prüfen.`);
   return geminiAnswerText(json);
 }
 
@@ -2192,6 +2190,54 @@ async function geminiFetch(apiKey, model, body, timeoutMs = 300000) {
   }
 }
 
+/* Überlastung (429/503): bis zu 4 Wiederholungen mit wachsender Wartezeit, danach einmal Flash als Notlösung */
+const AI_RETRY_DELAYS_S = [2, 4, 8, 16];
+const AI_FALLBACK_MODEL = 'gemini-3.8-flash';
+
+function isGeminiOverloaded(resp) {
+  return resp.status === 429 || resp.status === 503;
+}
+
+function aiModelLabel(model) {
+  const opt = AI_MODEL_OPTIONS.find(m => m.id === model);
+  return opt ? opt.label.replace(/\s*\(.*\)\s*$/, '') : model;
+}
+
+async function geminiFetchWithRetry(apiKey, model, body, timeoutMs, onStatus) {
+  let result = await geminiFetch(apiKey, model, body, timeoutMs);
+  for (let i = 0; i < AI_RETRY_DELAYS_S.length && isGeminiOverloaded(result.resp); i++) {
+    const sec = AI_RETRY_DELAYS_S[i];
+    if (onStatus) onStatus(`⏳ Server ausgelastet, neuer Versuch in ${sec} s… (Versuch ${i + 2} von ${AI_RETRY_DELAYS_S.length + 1})`);
+    await new Promise(r => setTimeout(r, sec * 1000));
+    result = await geminiFetch(apiKey, model, body, timeoutMs);
+  }
+  return result;
+}
+
+/* buildBody(advanced, model) baut den Request; liefert { resp, json, usedFallback, model } */
+async function geminiGenerate(apiKey, model, buildBody, timeoutMs, onStatus) {
+  const attempt = async (m, withRetry) => {
+    const send = (body) => withRetry
+      ? geminiFetchWithRetry(apiKey, m, body, timeoutMs, onStatus)
+      : geminiFetch(apiKey, m, body, timeoutMs);
+    let r = await send(buildBody(true, m));
+    // Falls Schema oder Denktiefe-Feld abgelehnt werden: einmal ohne Zusatzoptionen erneut versuchen
+    if (!r.resp.ok && r.resp.status === 400) {
+      console.warn('Gemini 400 mit Zusatzoptionen, Wiederholung ohne:', r.json.error?.message);
+      r = await send(buildBody(false, m));
+    }
+    return r;
+  };
+
+  const r = await attempt(model, true);
+  if (isGeminiOverloaded(r.resp) && !/flash/i.test(model)) {
+    if (onStatus) onStatus(`⚠️ ${aiModelLabel(model)} ist weiterhin ausgelastet. Letzter Versuch mit dem einfacheren Modell ${aiModelLabel(AI_FALLBACK_MODEL)}…`);
+    const fb = await attempt(AI_FALLBACK_MODEL, false);
+    return { ...fb, usedFallback: true, model: AI_FALLBACK_MODEL };
+  }
+  return { ...r, usedFallback: false, model };
+}
+
 /* Nimmt nur die Antworttexte, keine Denk-Teile */
 function geminiAnswerText(json) {
   if (json.promptFeedback?.blockReason) {
@@ -2231,7 +2277,7 @@ async function runAiGeneration() {
   const { systemInstruction, contextText, course, type } = buildAiPromptPayload();
   const model = resolveAiModel(aiCfg);
 
-  const buildBody = (advanced) => {
+  const buildBody = (advanced, model) => {
     // Hinweis: temperature/top_p/top_k werden bei Gemini 4 nicht gesetzt (Server ignoriert sie bzw. meldet Fehler).
     const generationConfig = { responseMimeType: 'application/json' };
     if (advanced) {
@@ -2248,13 +2294,9 @@ async function runAiGeneration() {
   };
 
   try {
-    let { resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(true));
-
-    // Falls Schema oder Denktiefe-Feld abgelehnt werden: einmal ohne Zusatzoptionen erneut versuchen
-    if (!resp.ok && resp.status === 400) {
-      console.warn('Gemini 400 mit Schema/Denktiefe, Wiederholung ohne Zusatzoptionen:', json.error?.message);
-      ({ resp, json } = await geminiFetch(aiCfg.apiKey, model, buildBody(false)));
-    }
+    const { resp, json, usedFallback } = await geminiGenerate(
+      aiCfg.apiKey, model, buildBody, 300000, (msg) => { status.textContent = msg; }
+    );
     if (!resp.ok) throw new Error(json.error?.message || `API-Fehler (${resp.status})`);
 
     const parsed = parseAiJson(geminiAnswerText(json));
@@ -2265,7 +2307,10 @@ async function runAiGeneration() {
     let info = `✅ Fertig! Umfang: ca. ${formatPages(pages.student)} A4-Seite(n) als Schülerblatt, ca. ${formatPages(pages.withSolutions)} mit Lösungen.`;
     if (totalMinutes > 0) info += ` Geschätzte Bearbeitungszeit: ca. ${totalMinutes} Min.` + (target ? ` (Ziel: ${target} Min.)` : '') + '.';
     const note = parsed.notes ? ` Hinweis der KI: ${parsed.notes}` : '';
-    status.textContent = info + ' Du kannst jetzt direkt im Blatt klicken und alles anpassen.' + note;
+    const fallbackNote = usedFallback
+      ? `⚠️ Notlösung: ${aiModelLabel(model)} war ausgelastet, dieses Blatt wurde mit dem einfacheren Modell ${aiModelLabel(AI_FALLBACK_MODEL)} erstellt – bitte genau prüfen oder später erneut generieren. `
+      : '';
+    status.textContent = fallbackNote + info + ' Du kannst jetzt direkt im Blatt klicken und alles anpassen.' + note;
   } catch (err) {
     const msg = err.name === 'AbortError'
       ? 'Zeitüberschreitung (5 Minuten). Bitte erneut versuchen oder die Denktiefe senken.'
