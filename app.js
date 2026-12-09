@@ -71,6 +71,18 @@ const AI_BLOCK_TYPE_LABELS = {
 const AI_LINE_TYPES = ['freitext', 'fehlersuche'];   // nur hier werden Schreiblinien gedruckt
 const AI_POINT_PRESETS = ['test', 'exam'];            // nur hier sind Punkte standardmäßig an
 
+const AI_FIGURE_SCHEMA = {
+  type: 'object',
+  description: 'Optionale Grafik zur Aufgabe. Die App zeichnet sie aus den Daten in specJson.',
+  properties: {
+    kind: { type: 'string', enum: Object.keys(FIGURE_KINDS) },
+    size: { type: 'string', enum: ['small', 'medium', 'large'] },
+    caption: { type: 'string', description: 'Kurze Bildunterschrift, darf leer sein.' },
+    specJson: { type: 'string', description: 'Die Grafikdaten als JSON-Text im Format des gewählten kind.' }
+  },
+  required: ['kind', 'specJson']
+};
+
 const AI_WORKSHEET_SCHEMA = {
   type: 'object',
   properties: {
@@ -91,17 +103,7 @@ const AI_WORKSHEET_SCHEMA = {
           lines: { type: 'integer', description: 'Anzahl Schreiblinien, nur bei freitext/fehlersuche, sonst 0.' },
           minutes: { type: 'integer', description: 'Geschätzte Bearbeitungszeit dieser Aufgabe in Minuten für eine durchschnittliche Schülerin bzw. einen durchschnittlichen Schüler.' },
           solutionHtml: { type: 'string', description: 'Vollständige Musterlösung bzw. Erwartungshorizont.' },
-          figure: {
-            type: 'object',
-            description: 'Optionale Grafik zur Aufgabe. Die App zeichnet sie aus den Daten in specJson.',
-            properties: {
-              kind: { type: 'string', enum: ['chart', 'climate', 'timeline', 'diagram', 'coordinates', 'numberline'] },
-              size: { type: 'string', enum: ['small', 'medium', 'large'] },
-              caption: { type: 'string', description: 'Kurze Bildunterschrift, darf leer sein.' },
-              specJson: { type: 'string', description: 'Die Grafikdaten als JSON-Text im Format des gewählten kind.' }
-            },
-            required: ['kind', 'specJson']
-          }
+          figure: AI_FIGURE_SCHEMA
         },
         required: ['label', 'type', 'html', 'solutionHtml']
       }
@@ -2173,7 +2175,7 @@ FORMAT UND LAYOUT
 - Punkte: Vergib Punkte pro Aufgabe nur, wenn im Kontext "PUNKTE UND NOTENFELD: ja" steht. Sonst überall 0. Die Gesamtpunktzahl berechnet die App.
 - Schreibe keine Namen von Schülerinnen und Schülern in die Materialien.
 
-${FIGURE_PROMPT_GUIDE}`;
+${getFigurePromptGuide()}`;
 
   return { systemInstruction, contextText, course, type };
 }
@@ -2313,7 +2315,9 @@ async function runAiGeneration() {
     if (!resp.ok) throw new Error(json.error?.message || `API-Fehler (${resp.status})`);
 
     const parsed = parseAiJson(geminiAnswerText(json));
+    await ensureFigureAssets((parsed.blocks || []).map(b => b && b.figure && b.figure.kind));
     const { totalMinutes } = renderGeneratedSheetInEditor(parsed, course, type);
+    const repair = await repairProblemFigures(aiCfg, model, systemInstruction, (msg) => { status.textContent = msg; });
 
     const pages = estimateWorksheetPages();
     const target = getAiDurationMinutes();
@@ -2323,7 +2327,8 @@ async function runAiGeneration() {
     const fallbackNote = usedFallback
       ? `⚠️ Notlösung: ${aiModelLabel(model)} war ausgelastet, dieses Blatt wurde mit dem einfacheren Modell ${aiModelLabel(AI_FALLBACK_MODEL)} erstellt – bitte genau prüfen oder später erneut generieren. `
       : '';
-    status.textContent = fallbackNote + info + ' Du kannst jetzt direkt im Blatt klicken und alles anpassen.' + note;
+    const repairNote = repair.tried ? ` Grafiken automatisch nachgebessert: ${repair.fixed} von ${repair.tried}.` : '';
+    status.textContent = fallbackNote + info + repairNote + ' Du kannst jetzt direkt im Blatt klicken und alles anpassen.' + note;
   } catch (err) {
     const msg = err.name === 'AbortError'
       ? 'Zeitüberschreitung (5 Minuten). Bitte erneut versuchen oder die Denktiefe senken.'
@@ -2331,6 +2336,122 @@ async function runAiGeneration() {
     status.textContent = '❌ Fehler: ' + msg;
   } finally {
     btn.disabled = false;
+  }
+}
+
+/* ---------- Grafiken mit der KI nachbessern oder neu erstellen ---------- */
+
+function brokenAiFigure(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return { kind: 'broken', size: 'medium', caption: '', spec: {}, raw: { kind: String(raw.kind || ''), specJson: String(raw.specJson || '').slice(0, 20000) } };
+}
+
+/* Text der Aufgabe ohne Bedienelemente und Grafikbeschriftungen */
+function worksheetBlockText(block) {
+  const clone = block.querySelector('.ws-block-body').cloneNode(true);
+  clone.querySelectorAll('figure, .no-print').forEach(el => el.remove());
+  return clone.innerText.replace(/\s+/g, ' ').trim().slice(0, 1500);
+}
+
+/* tasks: [{ el, problem, wish }] → ersetzt die Grafiken; liefert Anzahl erfolgreich ersetzter */
+async function aiRewriteFigures(aiCfg, model, systemInstruction, tasks, onStatus) {
+  const items = tasks.map((t, i) => {
+    const data = readFigureData(t.el) || {};
+    const block = t.el.closest('.ws-block');
+    return {
+      index: i,
+      aufgabe: block ? (block.querySelector('.ws-task-head strong')?.textContent || '') + ': ' + worksheetBlockText(block) : '',
+      bisherigeGrafik: data.kind === 'broken' ? data.raw : { kind: data.kind, size: data.size, caption: data.caption, specJson: JSON.stringify(data.spec) },
+      problem: t.problem || '',
+      wunsch: t.wish || ''
+    };
+  });
+  const schema = {
+    type: 'object',
+    properties: {
+      figures: {
+        type: 'array',
+        items: { type: 'object', properties: { index: { type: 'integer' }, figure: AI_FIGURE_SCHEMA }, required: ['index', 'figure'] }
+      }
+    },
+    required: ['figures']
+  };
+  const prompt = `Überarbeite die folgenden Grafiken eines Arbeitsblatts. Behebe die genannten Probleme bzw. setze den Wunsch der Lehrkraft um. Halte dich exakt an die Datenformate aus den Regeln (Abschnitt GRAFIKEN). Wähle einen anderen kind, wenn der bisherige nicht passt. Antworte als JSON {"figures":[{"index":…,"figure":{kind,size,caption,specJson}}]}.\n\n${JSON.stringify(items, null, 1)}`;
+  const buildBody = (advanced, m) => {
+    const generationConfig = { responseMimeType: 'application/json' };
+    if (advanced) {
+      generationConfig.responseJsonSchema = schema;
+      if (aiSupportsThinkingLevel(m)) generationConfig.thinkingConfig = { thinkingLevel: aiCfg.thinking || 'high' };
+    }
+    return {
+      systemInstruction: { parts: [{ text: systemInstruction }] },
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig
+    };
+  };
+  const { resp, json } = await geminiGenerate(aiCfg.apiKey, model, buildBody, 180000, onStatus);
+  if (!resp.ok) throw new Error(json.error?.message || `API-Fehler (${resp.status})`);
+  const parsed = parseAiJson(geminiAnswerText(json));
+  const results = Array.isArray(parsed.figures) ? parsed.figures : [];
+  await ensureFigureAssets(results.map(r => r && r.figure && r.figure.kind));
+  let fixed = 0;
+  results.forEach(r => {
+    const t = tasks[Number(r.index)];
+    const fig = r && normalizeAiFigure(r.figure);
+    if (!t || !fig) return;
+    t.el.dataset.figure = JSON.stringify(fig);
+    renderFigureInto(t.el);
+    refreshFigureWarnings(t.el.parentElement);
+    if (!t.el.classList.contains('ws-figure-error') && !t.el.querySelector('.ws-figure-warn')) fixed++;
+  });
+  return fixed;
+}
+
+/* Nach dem Generieren: Grafiken mit Fehlern oder Layoutwarnungen einmal von der KI nachbessern lassen */
+async function repairProblemFigures(aiCfg, model, systemInstruction, onStatus) {
+  const tasks = [];
+  document.querySelectorAll('#wsBlocksContainer figure.ws-figure').forEach(el => {
+    if (el.classList.contains('ws-figure-loading')) return;
+    const err = el.querySelector('.ws-figure-errmsg');
+    const warn = el.querySelector('.ws-figure-warn');
+    if (el.classList.contains('ws-figure-error') || err || warn) {
+      tasks.push({ el, problem: (err || warn || el).textContent.replace(/^⚠️\s*/, '').slice(0, 300) });
+    }
+  });
+  if (!tasks.length) return { tried: 0, fixed: 0 };
+  if (onStatus) onStatus(`🛠️ ${tasks.length} Grafik(en) mit Problemen – die KI bessert sie nach…`);
+  try {
+    const fixed = await aiRewriteFigures(aiCfg, model, systemInstruction, tasks, onStatus);
+    return { tried: tasks.length, fixed };
+  } catch (e) {
+    console.warn('Nachbesserung fehlgeschlagen:', e);
+    return { tried: tasks.length, fixed: 0 };
+  }
+}
+
+/* Knopf „🔄 KI" an einer Grafik */
+async function regenerateFigureWithAi(btn) {
+  const el = btn.closest('figure.ws-figure');
+  const aiCfg = getAiConfig();
+  if (!aiCfg.apiKey) {
+    openAiSettingsModal();
+    return showToast('Bitte zuerst deinen Google AI Studio API-Key eintragen.');
+  }
+  const wish = prompt('Was soll an der Grafik anders werden?\n(z. B. „mehr Lücken", „als Karte statt Schaubild", „Werte von 2023") – leer lassen für eine neue Variante');
+  if (wish === null) return;
+  const { systemInstruction } = buildAiPromptPayload();
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = '⏳';
+  try {
+    const n = await aiRewriteFigures(aiCfg, resolveAiModel(aiCfg), systemInstruction,
+      [{ el, wish: wish.trim() || 'Erstelle eine neue, gut passende Variante dieser Grafik.' }], null);
+    showToast(n ? 'Grafik aktualisiert.' : 'Die KI hat keine verwendbare Grafik geliefert – bitte erneut versuchen.');
+  } catch (e) {
+    showToast('Fehler: ' + (e.message || e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = old;
   }
 }
 
@@ -2379,11 +2500,43 @@ function estimateWorksheetPages() {
     clone.classList.add('print-measure');
     clone.classList.toggle('hide-solutions', hideSolutions);
     document.body.appendChild(clone);
-    const h = clone.getBoundingClientRect().height;
+    const pages = simulatePageBreaks(clone, pageHeightPx);
     clone.remove();
-    return h / pageHeightPx;
+    return pages;
   };
   return { student: measure(true), withSolutions: measure(false) };
+}
+
+/* Aufgabenkästen werden im Druck nicht getrennt (break-inside: avoid). Deshalb wie der Browser
+   Zeile für Zeile auf Seiten verteilen: passt ein Kasten nicht mehr, beginnt eine neue Seite. */
+function simulatePageBreaks(sheet, pageH) {
+  const sheetTop = sheet.getBoundingClientRect().top;
+  const blocks = Array.from(sheet.querySelectorAll('#wsBlocksContainer > .ws-block, .ws-blocks-grid > .ws-block'));
+  if (!blocks.length) return sheet.getBoundingClientRect().height / pageH;
+  const rects = blocks.map(b => b.getBoundingClientRect());
+  const headerH = rects[0].top - sheetTop;
+  // Kästen nebeneinander (halbe Breite) bilden eine Zeile
+  const rows = [];
+  rects.forEach(r => {
+    const row = rows.find(x => Math.abs(x.top - r.top) < 2);
+    if (row) row.h = Math.max(row.h, r.height);
+    else rows.push({ top: r.top, h: r.height });
+  });
+  rows.sort((x, y) => x.top - y.top);
+  const gap = rows.length > 1 ? Math.max(0, rows[1].top - (rows[0].top + rows[0].h)) : 0;
+  let pages = 1;
+  let used = headerH;
+  rows.forEach(row => {
+    if (used > 0 && used + row.h > pageH) { pages++; used = 0; }
+    if (row.h > pageH) {            // zu großer Kasten wird doch getrennt
+      pages += Math.floor(row.h / pageH);
+      used = row.h % pageH;
+    } else {
+      used += row.h;
+    }
+    used += gap;
+  });
+  return pages - 1 + Math.min(1, used / pageH);
 }
 
 /* Gedruckte Seiten = Messwert aufgerundet (in Tests mit echten PDF-Seitenzahlen identisch) */
@@ -2414,7 +2567,7 @@ function renderGeneratedSheetInEditor(parsed, course, presetType) {
       sanitizeAiHtml(b.html) || '<p>Aufgabentext...</p>',
       lines,
       sanitizeAiHtml(b.solutionHtml),
-      { points: Number(b.points) || 0, type, minutes: Number(b.minutes) || 0, figure: normalizeAiFigure(b.figure) }
+      { points: Number(b.points) || 0, type, minutes: Number(b.minutes) || 0, figure: normalizeAiFigure(b.figure) || brokenAiFigure(b.figure) }
     );
   });
 

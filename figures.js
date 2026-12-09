@@ -1100,7 +1100,7 @@ const FIGURE_KINDS = {
 };
 
 /* Beschreibung für den KI-Prompt (ein Ort, damit Renderer und Prompt zusammenpassen) */
-const FIGURE_PROMPT_GUIDE = `GRAFIKEN (Feld "figure", optional pro Aufgabe)
+const FIGURE_PROMPT_PARTS = [`GRAFIKEN (Feld "figure", optional pro Aufgabe)
 - Setze eine Grafik, wenn sie das Verstehen oder Bearbeiten wirklich unterstützt (z. B. Funktionsgraph, Diagramm zum Auswerten, Zeitstrahl, Schaubild zu einem politischen System, Kreislauf in Bio/Chemie, Klimadiagramm). Nicht als Dekoration. Typisch: 1–3 Grafiken pro Blatt, höchstens eine pro Aufgabe.
 - Die App zeichnet die Grafik selbst. Du lieferst nur Daten: figure.kind, figure.size ("small" | "medium" | "large"), figure.caption (kurze Bildunterschrift, darf leer sein) und figure.specJson (die Daten als JSON-Text).
 - Beschriftungen, die Schülerinnen und Schüler selbst ergänzen sollen, markierst du mit "blank": true (bzw. "blankYear"/"blankLabel"). Sie erscheinen im Schülerblatt als Lücke und in der Lösung ausgefüllt. Elemente, die nur in die Lösung gehören (z. B. ein zu zeichnender Graph), markierst du mit "solution": true.
@@ -1116,7 +1116,12 @@ kind "diagram" (Schaubild, Ablauf, Kreislauf, Mindmap, Verfassungsschema): {"lay
   top-down für Hierarchien/Verfassungsorgane (mit "level" legst du Ebenen fest, 0 = oben), left-right für Abläufe, cycle für Kreisläufe, mindmap für Begriffsnetze. Gleiche "group" = gleiche Füllung.
 kind "coordinates" (Koordinatensystem, Funktionsgraphen, Geometrie im Gitter): {"xMin":Zahl,"xMax":Zahl,"yMin":Zahl,"yMax":Zahl,"xStep":1,"yStep":1,"xLabel":"x","yLabel":"y","grid":true,"paper":"karo" optional,"functions":[{"expr":"0.5*x^2 - 2","label":"f","solution":false}],"points":[{"x":1,"y":2,"label":"A","showCoords":false,"solution":false}],"segments":[{"from":[x,y],"to":[x,y],"label":"…","dashed":false,"arrow":false,"solution":false}],"polygons":[{"points":[[x,y],…],"label":"…","solution":false}]}
   Formeln mit x, + - * / ^, Klammern, sqrt, abs, sin, cos, tan, ln, log, exp, pi, e. Für „Zeichne den Graphen“: Achsen ohne Funktion bzw. Funktion mit "solution": true.
-kind "numberline" (Zahlenstrahl): {"min":Zahl,"max":Zahl,"step":Zahl,"subStep":Zahl optional,"hideNumbers":false,"marks":[{"value":Zahl,"label":"A","blank":false,"solution":false}]}`;
+kind "numberline" (Zahlenstrahl): {"min":Zahl,"max":Zahl,"step":Zahl,"subStep":Zahl optional,"hideNumbers":false,"marks":[{"value":Zahl,"label":"A","blank":false,"solution":false}]}`];
+
+/* Weitere Typen (figures-subjects.js) hängen ihre Beschreibung an FIGURE_PROMPT_PARTS an */
+function getFigurePromptGuide() {
+  return FIGURE_PROMPT_PARTS.join('\n');
+}
 
 /* ---------- Figure-Element: anlegen, zeichnen, bearbeiten ---------- */
 
@@ -1164,10 +1169,20 @@ function renderFigureInto(el) {
   el.setAttribute('contenteditable', 'false');
   if (!fig || !FIGURE_KINDS[fig.kind]) {
     el.classList.add('ws-figure-error');
-    el.textContent = '⚠️ Unbekannte Grafik';
+    const msg = document.createElement('div');
+    msg.className = 'ws-figure-errmsg no-print';
+    msg.textContent = '⚠️ Die KI-Grafikdaten waren unvollständig oder unbekannt. „🔄 KI“ erstellt sie neu.';
+    const tools = document.createElement('div');
+    tools.className = 'ws-figure-tools no-print';
+    tools.innerHTML = `<button type="button" class="btn btn-xs" onclick="regenerateFigureWithAi(this)">🔄 KI</button>
+      <button type="button" class="btn btn-xs btn-danger" onclick="removeFigure(this)">✕</button>`;
+    el.appendChild(tools);
+    el.appendChild(msg);
     return;
   }
-  const size = FIGURE_SIZES[fig.size] ? fig.size : 'medium';
+  let size = FIGURE_SIZES[fig.size] ? fig.size : 'medium';
+  const minSize = FIGURE_KINDS[fig.kind].minSize;
+  if (minSize && FIGURE_SIZES[size] < FIGURE_SIZES[minSize]) size = minSize;
   el.classList.add('ws-figure-' + size);
 
   const tools = document.createElement('div');
@@ -1175,6 +1190,7 @@ function renderFigureInto(el) {
   tools.innerHTML = `
     <span class="ws-figure-kind">🖼️ ${escapeHtml(FIGURE_KINDS[fig.kind].label)}</span>
     <button type="button" class="btn btn-xs" onclick="openFigureEditor(this)" title="Beschriftungen und Werte bearbeiten">✏️ Bearbeiten</button>
+    <button type="button" class="btn btn-xs" onclick="regenerateFigureWithAi(this)" title="Grafik von der KI neu erstellen oder ändern lassen">🔄 KI</button>
     <button type="button" class="btn btn-xs" onclick="cycleFigureSize(this)" title="Größe ändern">↕ ${escapeHtml(FIGURE_SIZE_LABELS[size])}</button>
     <button type="button" class="btn btn-xs btn-danger" onclick="removeFigure(this)" title="Grafik entfernen">✕</button>`;
   el.appendChild(tools);
@@ -1183,7 +1199,7 @@ function renderFigureInto(el) {
   const svg = svgEl('svg', { xmlns: FIG_NS, class: 'ws-figure-svg', role: 'img', 'font-family': 'Arial, Helvetica, sans-serif' });
   if (fig.caption) svg.setAttribute('aria-label', fig.caption);
   try {
-    const { height } = FIGURE_KINDS[fig.kind].render(fig.spec || {}, { svg, maxHeightUnits });
+    const { height, aiSketch } = FIGURE_KINDS[fig.kind].render(fig.spec || {}, { svg, maxHeightUnits });
     const h = Math.ceil(Math.max(20, height));
     svg.setAttribute('viewBox', `0 0 ${FIG_W} ${h}`);
     // Seitenverhältnis halten und auf die Größenstufe begrenzen
@@ -1202,7 +1218,26 @@ function renderFigureInto(el) {
       warn.textContent = '⚠️ Bitte prüfen: ' + problems.join(', ');
       el.appendChild(warn);
     }
+    if (aiSketch) {
+      const note = document.createElement('div');
+      note.className = 'ws-figure-note no-print';
+      note.textContent = '✍️ Frei gezeichnete KI-Skizze: bitte fachlich prüfen. Bei Fehlern „🔄 KI“ mit Hinweis nutzen oder entfernen.';
+      el.appendChild(note);
+    }
   } catch (err) {
+    if (err && err.figLoading) {
+      el.classList.add('ws-figure-loading');
+      const msg = document.createElement('div');
+      msg.className = 'ws-figure-errmsg no-print';
+      msg.textContent = '⏳ ' + err.message;
+      el.appendChild(msg);
+      err.figLoading.then(() => {
+        if (!el.isConnected && !el.parentNode) return;
+        renderFigureInto(el);
+        refreshFigureWarnings(el.parentElement || el);
+      }).catch(e => { msg.textContent = '⚠️ ' + (e.message || e); });
+      return;
+    }
     el.classList.add('ws-figure-error');
     const msg = document.createElement('div');
     msg.className = 'ws-figure-errmsg no-print';
@@ -1223,7 +1258,9 @@ function checkFigureLayout(svg) {
   const problems = [];
   try {
     const vb = svg.viewBox.baseVal;
-    const texts = Array.from(svg.querySelectorAll('text')).filter(t => !t.closest('.fig-stu') && !t.closest('.fig-sol') && !t.hasAttribute('transform'));
+    // Texte in verschachtelten SVGs (Strukturformeln, KI-Skizzen) haben eigene Koordinaten: nicht prüfen
+    const texts = Array.from(svg.querySelectorAll('text')).filter(t => !t.closest('.fig-stu') && !t.closest('.fig-sol') &&
+      !t.hasAttribute('transform') && t.ownerSVGElement === svg);
     const boxes = texts.map(t => t.getBBox()).filter(b => b.width > 0);
     if (boxes.some(b => b.x < -2 || b.x + b.width > vb.width + 2)) problems.push('Text ragt über den Rand');
     let overlaps = 0;
@@ -1293,10 +1330,21 @@ const FIG_FIELD_NAMES = {
   blank: 'als Lücke', blankYear: 'Jahr als Lücke', blankLabel: 'Pfeiltext als Lücke', solution: 'nur in Lösung',
   studentDraws: 'Schüler zeichnen selbst', showValues: 'Werte anzeigen', hideTotals: 'Summen ausblenden',
   emphasis: 'hervorheben', dashed: 'gestrichelt', bidirectional: 'Pfeil in beide Richtungen', grid: 'Gitter',
-  showCoords: 'Koordinaten anzeigen', hideNumbers: 'Zahlen ausblenden', level: 'Ebene', group: 'Gruppe'
+  showCoords: 'Koordinaten anzeigen', hideNumbers: 'Zahlen ausblenden', level: 'Ebene', group: 'Gruppe',
+  smiles: 'SMILES-Code', formula: 'Summenformel', operator: 'Zeichen', text: 'Text', part: 'Teil', mark: 'Nummer',
+  lat: 'Breite (lat)', lon: 'Länge (lon)', region: 'Region', ids: 'Gebiete (Codes/Namen)', legend: 'Legende',
+  names: 'Namen anzeigen', countryNames: 'Ländernamen', riverNames: 'Flussnamen', rivers: 'Flüsse', scale: 'Maßstab',
+  closed: 'geschlossen', variable: 'veränderbar', blankValue: 'Wert als Lücke', style: 'Darstellung', template: 'Vorlage',
+  plus: 'Pluspol', direction: 'Richtung', letter: 'Buchstabe'
 };
-const FIG_GROUP_NAMES = { series: 'Datenreihe', events: 'Ereignis', periods: 'Zeitraum', nodes: 'Element', edges: 'Pfeil', functions: 'Funktion', points: 'Punkt', segments: 'Strecke', polygons: 'Vieleck', marks: 'Markierung' };
-const FIG_HIDDEN_KEYS = new Set(['id', 'type', 'layout', 'shape', 'from', 'to', 'points', 'paper', 'center', 'arrow', 'closed', 'equalScale', 'arrows']);
+const FIG_GROUP_NAMES = { circuit: 'Schaltung', items: 'Element', highlight: 'Markierung', places: 'Ort', routes: 'Route', labels: 'Beschriftung', series: 'Datenreihe', events: 'Ereignis', periods: 'Zeitraum', nodes: 'Element', edges: 'Pfeil', functions: 'Funktion', points: 'Punkt', segments: 'Strecke', polygons: 'Vieleck', marks: 'Markierung' };
+const FIG_HIDDEN_KEYS = new Set(['svg', 'bbox', 'id', 'type', 'layout', 'shape', 'from', 'to', 'points', 'paper', 'center', 'arrow', 'closed', 'equalScale', 'arrows']);
+
+const FIGURE_PART_NAMES = {
+  series: 'Reihenschaltung', parallel: 'Parallelschaltung', battery: 'Batterie', source: 'Spannungsquelle', ac: 'Wechselspannung',
+  lamp: 'Lampe', resistor: 'Widerstand', switch: 'Schalter', ammeter: 'Strommesser', voltmeter: 'Spannungsmesser',
+  motor: 'Motor', led: 'LED', diode: 'Diode', capacitor: 'Kondensator', fuse: 'Sicherung', bell: 'Klingel', wire: 'Leitung'
+};
 
 function openFigureEditor(btn) {
   editingFigureEl = btn.closest('figure.ws-figure');
@@ -1334,12 +1382,17 @@ function buildFigureFields(spec) {
     });
     if (simple.length) rows.push(`<div class="fig-field-row">${simple.join('')}</div>`);
     Object.entries(obj).forEach(([k, v]) => {
+      if (depth > 6) return;
       if (Array.isArray(v) && v.some(x => x && typeof x === 'object')) {
         v.forEach((item, i) => {
           if (!item || typeof item !== 'object' || Array.isArray(item)) return;
-          rows.push(`<div class="fig-field-group">${escapeHtml(FIG_GROUP_NAMES[k] || k)} ${i + 1}</div>`);
+          const typeName = item.type && FIGURE_PART_NAMES[item.type] ? ` (${FIGURE_PART_NAMES[item.type]})` : '';
+          rows.push(`<div class="fig-field-group" style="margin-left:${Math.min(depth, 4) * 10}px">${escapeHtml(FIG_GROUP_NAMES[k] || k)} ${i + 1}${escapeHtml(typeName)}</div>`);
           walk(item, [...path, k, i], depth + 1);
         });
+      } else if (v && typeof v === 'object' && !Array.isArray(v) && !FIG_HIDDEN_KEYS.has(k)) {
+        rows.push(`<div class="fig-field-group">${escapeHtml(FIG_GROUP_NAMES[k] || k)}</div>`);
+        walk(v, [...path, k], depth + 1);
       }
     });
   };

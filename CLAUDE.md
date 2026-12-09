@@ -12,7 +12,12 @@ Daten in `localStorage`, optionaler Cloud-Sync über Supabase. UI-Sprache: Deuts
 - `style.css` – Layout, Notentabelle, Planer, A4-Editor (`.a4-sheet`, `.ws-block`),
   Druckregeln (`@page`, `@media print`), `.print-measure` zur Seitenschätzung.
 - `app.js` – gesamte Logik in `/* ==== */`-Abschnitten.
-- `figures.js` – Grafiken im Arbeitsblatt (wird vor `app.js` geladen, Funktionen global).
+- `figures.js` – Grafik-Kern im Arbeitsblatt (Diagramm, Klima, Zeitstrahl, Schaubild,
+  Koordinatensystem, Zahlenstrahl), Bearbeiten-Dialog. Wird vor `app.js` geladen.
+- `figures-subjects.js` – Fachgrafiken: Karte, Strukturformel, Schaltplan, Skizzenbibliothek
+  (`FIG_SKETCHES`), freie KI-Skizze. Wird nach `figures.js` geladen.
+- `vendor/` – lokal statt CDN, nachgeladen bei Bedarf: `mapdata.js` (Natural Earth, gemeinfrei,
+  vereinfacht), `smiles-drawer.min.js` (MIT, Lizenz daneben).
 
 ## Wichtige Funktionen in app.js
 
@@ -55,8 +60,15 @@ Daten in `localStorage`, optionaler Cloud-Sync über Supabase. UI-Sprache: Deuts
 
 - Die KI liefert pro Aufgabe optional `figure: { kind, size, caption, specJson }`, nie SVG.
   Die App zeichnet daraus SVG (nur `createElementNS` + `textContent`, kein innerHTML mit KI-Daten).
-- Typen in `FIGURE_KINDS` (chart, climate, timeline, diagram, coordinates, numberline);
-  Prompt-Beschreibung in `FIGURE_PROMPT_GUIDE` – bei neuem Typ beides plus Schema-Enum pflegen.
+- Typen in `FIGURE_KINDS`; Prompt-Beschreibung in `FIGURE_PROMPT_PARTS` (Schema-Enum
+  `AI_FIGURE_SCHEMA` liest die Typen automatisch) – bei neuem Typ Renderer + Beschreibung pflegen.
+- Große Daten nachladen: Renderer werfen `figNeedAsset(kind)`; vor dem Zeichnen eines KI-Blatts
+  `ensureFigureAssets`, damit die Seitenschätzung stimmt.
+- `freesketch` (KI-SVG) wird nie übernommen, sondern per Allowlist neu aufgebaut
+  (`renderFreeSketchFigure`, keine href/style/url()/Skripte) und als „bitte prüfen“ markiert.
+- Nach dem Generieren bessert `repairProblemFigures` fehlerhafte/überlappende Grafiken einmal
+  per KI nach; „🔄 KI“ an jeder Grafik ruft `regenerateFigureWithAi`.
+- Seitenschätzung simuliert Seitenumbrüche (`simulatePageBreaks`), weil Blöcke nicht trennbar sind.
 - Daten liegen in `<figure class="ws-figure" data-figure="…">`; beim Laden gespeicherter Blätter
   wird mit `rerenderAllFigures` neu gezeichnet (gespeichertes SVG wird verworfen).
 - Lückenbeschriftungen: `.fig-stu` (nur Schülerblatt), `.fig-sol` (nur Lösung).
