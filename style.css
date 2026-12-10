@@ -1481,3 +1481,70 @@ tfoot td {
 @media print {
   .ws-figure-note { display: none !important; }
 }
+
+/* Speicherplatz-Warnung */
+.storage-warning-banner {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 45;
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 10px 16px;
+  background: var(--danger-s);
+  color: var(--danger);
+  border-top: 2px solid var(--danger);
+  font-weight: 600;
+  font-size: 13.5px;
+}
+
+.storage-warning-actions {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.storage-error-box {
+  background: var(--danger-s);
+  color: var(--danger);
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 9px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.storage-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.storage-bar-fill {
+  height: 100%;
+  width: 0;
+  background: var(--success);
+}
+
+.storage-bar-fill.high { background: var(--warn); }
+.storage-bar-fill.full { background: var(--danger); }
+
+.storage-sheet-item {
+  gap: 10px;
+}
+
+body.has-storage-warning { padding-bottom: 110px; }
+body.has-storage-warning .toast { bottom: 110px; }
+
+@media print {
+  .storage-warning-banner { display: none !important; }
+  body.has-storage-warning { padding-bottom: 0; }
+}

@@ -35,6 +35,14 @@
   </div>
 </header>
 
+<div id="storageWarningBanner" class="storage-warning-banner no-print" role="alert" style="display:none;">
+  <span id="storageWarningText">Nicht gespeichert!</span>
+  <span class="storage-warning-actions">
+    <button class="btn btn-sm" onclick="exportJSONBackup()">⬇️ Backup herunterladen</button>
+    <button class="btn btn-sm btn-danger" onclick="openStorageModal()">🧹 Speicher aufräumen</button>
+  </span>
+</div>
+
 <!-- ==================== ANSICHT 1: NOTENRECHNER ==================== -->
 <div id="gradesView" class="container">
   <div class="card flex-between">
@@ -470,7 +478,7 @@ grant select, insert, update, delete on table public.notenmanager_data to authen
       </div>
     </div>
     <div class="form-group">
-      <div style="display:flex; gap:7px;"><button class="btn btn-sm" onclick="exportJSONBackup()">⬇️ Backup (.json)</button><label class="btn btn-sm" style="cursor:pointer;">⬆️ Import (.json)<input type="file" accept=".json" style="display:none;" onchange="importJSONBackup(event)" /></label></div>
+      <div style="display:flex; gap:7px;"><button class="btn btn-sm" onclick="exportJSONBackup()">⬇️ Backup (.json)</button><label class="btn btn-sm" style="cursor:pointer;">⬆️ Import (.json)<input type="file" accept=".json" style="display:none;" onchange="importJSONBackup(event)" /></label><button class="btn btn-sm" onclick="openStorageModal()">💾 Speicherplatz</button></div>
     </div>
     <div id="snapshotsList"></div>
     <div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('syncModal')">Fertig</button></div>
@@ -487,6 +495,26 @@ grant select, insert, update, delete on table public.notenmanager_data to authen
 </div>
 
 <div id="toast" class="toast"></div>
+
+<!-- Speicherplatz -->
+<div class="modal-backdrop" id="storageModal">
+  <div class="modal">
+    <div class="modal-header"><h2>💾 Speicherplatz im Browser</h2><button class="icon-btn" onclick="closeModal('storageModal')">✕</button></div>
+    <div id="storageErrorBox" class="storage-error-box" style="display:none;"></div>
+    <p id="storageUsageText" class="hint"></p>
+    <div class="storage-bar"><div id="storageUsageBar" class="storage-bar-fill"></div></div>
+    <div class="form-group" style="display:flex; gap:7px; flex-wrap:wrap; margin-top:12px;">
+      <button class="btn btn-primary btn-sm" onclick="exportJSONBackup()">⬇️ Komplett-Backup (.json)</button>
+      <button id="storageClearSnapshotsBtn" class="btn btn-sm" onclick="clearAllSnapshots()">🗑️ Wiederherstellungspunkte löschen</button>
+      <button id="storageCompactBtn" class="btn btn-sm" onclick="compactStoredWorksheets()" title="Gezeichnete Grafiken werden nicht mehr mitgespeichert, sondern beim Öffnen neu gezeichnet. Inhalte gehen nicht verloren.">🗜️ KI-Blätter verkleinern</button>
+    </div>
+    <p class="hint">Wiederherstellungspunkte sind Kopien deiner Daten und belegen oft den meisten Platz. Das Verkleinern der KI-Blätter verliert keine Inhalte.</p>
+    <h3 style="font-size:14px; margin:14px 0 6px;">Gespeicherte KI-Arbeitsblätter</h3>
+    <p id="storageSheetsSummary" class="hint"></p>
+    <div id="storageSheetsList"></div>
+    <div class="modal-footer"><button class="btn" onclick="retryLocalSave()">🔁 Erneut speichern</button><button class="btn btn-primary" onclick="closeModal('storageModal')">Fertig</button></div>
+  </div>
+</div>
 <div class="modal-backdrop" id="figureEditModal">
   <div class="modal">
     <div class="modal-header"><h2>🖼️ Grafik bearbeiten: <span id="figEditKind"></span></h2><button class="icon-btn" onclick="closeModal('figureEditModal')">✕</button></div>

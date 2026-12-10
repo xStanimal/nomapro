@@ -302,19 +302,46 @@ function loadLocalState() {
   saveLocalOnly();
 }
 
+/* Speichert den Zustand im Browser. Gibt true zurück, wenn es geklappt hat.
+   Ist der Speicher voll, werden zuerst alte Wiederherstellungspunkte geopfert
+   (sie sind nur Kopien); reicht das nicht, erscheint eine deutliche Warnung. */
 function saveLocalOnly() {
+  let json;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (e) {}
+    json = JSON.stringify(state);
+  } catch (e) {
+    reportLocalSaveFailure(e);
+    return false;
+  }
+  let lastErr = null;
+  let droppedSnapshots = 0;
+  for (;;) {
+    try {
+      localStorage.setItem(STORAGE_KEY, json);
+      if (droppedSnapshots) {
+        showToast(droppedSnapshots === 1
+          ? 'Speicher war voll: 1 älterer Wiederherstellungspunkt entfernt.'
+          : `Speicher war voll: ${droppedSnapshots} ältere Wiederherstellungspunkte entfernt.`);
+      }
+      reportLocalSaveSuccess();
+      return true;
+    } catch (e) {
+      lastErr = e;
+      if (!isQuotaError(e) || !dropOldestSnapshot()) break;
+      droppedSnapshots++;
+    }
+  }
+  reportLocalSaveFailure(lastErr);
+  return false;
 }
 
 function commitChange(immediatePush = false) {
   state.updatedAt = Date.now();
-  saveLocalOnly();
-  createSnapshotIfDue();
+  const savedLocally = saveLocalOnly();
+  if (savedLocally) createSnapshotIfDue();
 
   if (!supabaseClient || !currentUser) {
-    setSyncPill('warn', 'Nur lokal gespeichert');
+    setSyncPill(savedLocally ? 'warn' : 'error', savedLocally ? 'Nur lokal gespeichert' : 'Nicht gespeichert – Speicher voll');
     return;
   }
   if (!masterKey) {
@@ -658,11 +685,247 @@ function createSnapshotIfDue() {
   const now = Date.now();
   if (now - lastSnapshotTime < 15000) return;
   lastSnapshotTime = now;
+  let snaps = [];
+  try { snaps = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]'); } catch (e) {}
+  snaps.unshift({ ts: now, label: new Date(now).toLocaleString('de-DE'), data: JSON.stringify(state) });
+  snaps = snaps.slice(0, 10);
+  // Passt es nicht, ältere Punkte weglassen – die Hauptdaten sind bereits gespeichert.
+  while (snaps.length) {
+    try {
+      localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snaps));
+      return;
+    } catch (e) {
+      if (!isQuotaError(e)) return;
+      snaps.pop();
+    }
+  }
+  try { localStorage.removeItem(SNAPSHOTS_KEY); } catch (e) {}
+}
+
+/* =========================================================
+   SPEICHERPLATZ: WARNUNG & AUFRÄUMEN
+   ========================================================= */
+const LOCAL_QUOTA_HINT_BYTES = 5 * 1024 * 1024; // übliche Grenze je Website
+let localSaveFailed = false;
+let localSaveErrorText = '';
+
+function isQuotaError(e) {
+  if (!e) return false;
+  return e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014;
+}
+
+function dropOldestSnapshot() {
   try {
     const snaps = JSON.parse(localStorage.getItem(SNAPSHOTS_KEY) || '[]');
-    snaps.unshift({ ts: now, label: new Date(now).toLocaleString('de-DE'), data: JSON.stringify(state) });
-    localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snaps.slice(0, 10)));
+    if (!Array.isArray(snaps) || snaps.length === 0) return false;
+    snaps.pop();
+    if (snaps.length) localStorage.setItem(SNAPSHOTS_KEY, JSON.stringify(snaps));
+    else localStorage.removeItem(SNAPSHOTS_KEY);
+    return true;
+  } catch (e) {
+    // Notfalls alle Punkte auf einmal entfernen
+    try {
+      if (localStorage.getItem(SNAPSHOTS_KEY) === null) return false;
+      localStorage.removeItem(SNAPSHOTS_KEY);
+      return true;
+    } catch (e2) { return false; }
+  }
+}
+
+function reportLocalSaveFailure(err) {
+  const wasFailed = localSaveFailed;
+  localSaveFailed = true;
+  localSaveErrorText = isQuotaError(err)
+    ? 'Der Speicher dieses Browsers ist voll.'
+    : 'Der Browser verweigert das Speichern' + (err && err.message ? ` (${err.message})` : '') + '.';
+  console.error('Lokales Speichern fehlgeschlagen:', err);
+  updateStorageWarningBanner();
+  if (document.getElementById('storageModal')?.classList.contains('open')) renderStorageModal();
+  if (!wasFailed) showToast('⚠️ Nicht gespeichert! ' + localSaveErrorText);
+}
+
+function reportLocalSaveSuccess() {
+  if (!localSaveFailed) return;
+  localSaveFailed = false;
+  localSaveErrorText = '';
+  updateStorageWarningBanner();
+  showToast('✅ Alles wieder lokal gespeichert.');
+}
+
+function updateStorageWarningBanner() {
+  const banner = document.getElementById('storageWarningBanner');
+  if (!banner) return;
+  banner.style.display = localSaveFailed ? 'flex' : 'none';
+  document.body.classList.toggle('has-storage-warning', localSaveFailed);
+  const txt = document.getElementById('storageWarningText');
+  if (txt) {
+    const cloudHint = (supabaseClient && currentUser && masterKey)
+      ? ' Die Cloud-Sicherung läuft weiter, auf diesem Gerät gehen Änderungen aber beim Neuladen verloren.'
+      : ' Änderungen seit dem Fehler gehen beim Neuladen oder Schließen verloren.';
+    txt.textContent = 'Nicht gespeichert! ' + localSaveErrorText + cloudHint;
+  }
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (!localSaveFailed) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+/* Zeichen × 2 ≈ Bytes (localStorage speichert UTF-16) */
+function storageSizeOf(str) { return (str ? str.length : 0) * 2; }
+
+function formatStorageSize(bytes) {
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1).replace('.', ',') + ' MB';
+  return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+}
+
+function measureLocalStorage() {
+  let total = 0, snapshots = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      const v = localStorage.getItem(k) || '';
+      const size = storageSizeOf(k) + storageSizeOf(v);
+      total += size;
+      if (k === SNAPSHOTS_KEY) snapshots = size;
+    }
   } catch (e) {}
+  return { total, snapshots };
+}
+
+function listStoredWorksheets() {
+  const out = [];
+  (state.lessons || []).forEach(les => {
+    (les.generatedMaterials || []).forEach(mat => {
+      out.push({ les, mat, size: storageSizeOf(mat.html || '') + storageSizeOf(mat.summary || '') });
+    });
+  });
+  return out.sort((a, b) => b.size - a.size);
+}
+
+/* Gezeichnete Grafiken (SVG) aus gespeicherten Blättern entfernen. Die Grafikdaten
+   bleiben in data-figure, beim Öffnen zeichnet rerenderAllFigures sie neu. */
+function compactWorksheetHtml(html) {
+  if (!html) return html;
+  const tpl = document.createElement('template');
+  tpl.innerHTML = html;
+  tpl.content.querySelectorAll('figure.ws-figure[data-figure]').forEach(fig => {
+    fig.innerHTML = '';
+  });
+  return tpl.innerHTML;
+}
+
+function openStorageModal() {
+  renderStorageModal();
+  openModal('storageModal');
+}
+
+function renderStorageModal() {
+  const { total, snapshots } = measureLocalStorage();
+  const pct = localSaveFailed ? 100 : Math.min(100, Math.round(total / LOCAL_QUOTA_HINT_BYTES * 100));
+  document.getElementById('storageUsageText').textContent =
+    `Belegt: ca. ${formatStorageSize(total)}. Browser erlauben je Website meist nur 5–10 MB.`;
+  const bar = document.getElementById('storageUsageBar');
+  bar.style.width = pct + '%';
+  bar.className = 'storage-bar-fill' + (localSaveFailed || pct >= 90 ? ' full' : pct >= 70 ? ' high' : '');
+
+  const err = document.getElementById('storageErrorBox');
+  err.style.display = localSaveFailed ? 'block' : 'none';
+  err.textContent = localSaveFailed
+    ? '⚠️ Deine letzten Änderungen sind NICHT gespeichert. ' + localSaveErrorText +
+      ' Lade zuerst ein Backup herunter und schaffe dann unten Platz.'
+    : '';
+
+  const snapBtn = document.getElementById('storageClearSnapshotsBtn');
+  snapBtn.textContent = `🗑️ Wiederherstellungspunkte löschen (${snapshots ? formatStorageSize(snapshots) : 'keine'})`;
+  snapBtn.disabled = !snapshots;
+
+  const sheets = listStoredWorksheets();
+  const sheetsTotal = sheets.reduce((s, x) => s + x.size, 0);
+  document.getElementById('storageCompactBtn').disabled = sheets.length === 0;
+  document.getElementById('storageSheetsSummary').textContent = sheets.length
+    ? `${sheets.length} gespeicherte KI-Blätter, zusammen ca. ${formatStorageSize(sheetsTotal)}:`
+    : 'Keine gespeicherten KI-Blätter.';
+
+  const list = document.getElementById('storageSheetsList');
+  list.innerHTML = sheets.map(({ les, mat, size }) => {
+    const course = (state.courses || []).find(c => c.id === les.courseId);
+    const where = [course ? course.name : '', les.date ? formatGermanDate(les.date) : '', les.topic || ''].filter(Boolean).join(' · ');
+    return `
+      <div class="snapshot-item storage-sheet-item">
+        <span><strong>${escapeHtml(mat.title || 'KI-Arbeitsblatt')}</strong><br><small class="hint">${escapeHtml(where)} – ${formatStorageSize(size)}</small></span>
+        <span style="display:flex; gap:5px; flex-shrink:0;">
+          <button class="btn btn-xs" onclick="exportStoredWorksheet('${les.id}','${mat.id}')" title="Als Word-Datei herunterladen">⬇️ .doc</button>
+          <button class="btn btn-xs btn-danger" onclick="deleteStoredWorksheet('${les.id}','${mat.id}')" title="Aus der App löschen">🗑️</button>
+        </span>
+      </div>`;
+  }).join('');
+}
+
+function findStoredWorksheet(lessonId, matId) {
+  const les = (state.lessons || []).find(l => l.id === lessonId);
+  const mat = les && (les.generatedMaterials || []).find(m => m.id === matId);
+  return { les, mat };
+}
+
+function exportStoredWorksheet(lessonId, matId) {
+  const { mat } = findStoredWorksheet(lessonId, matId);
+  if (!mat) return;
+  // Grafiken außerhalb des sichtbaren Bereichs neu zeichnen, dann exportieren
+  const holder = document.createElement('div');
+  holder.style.cssText = 'position:absolute; left:-10000px; top:0; width:210mm;';
+  holder.innerHTML = mat.html || '';
+  document.body.appendChild(holder);
+  try {
+    if (typeof rerenderAllFigures === 'function') rerenderAllFigures(holder);
+    downloadWorksheetDoc(mat.title || 'Arbeitsblatt', holder.innerHTML, true, true);
+  } finally {
+    holder.remove();
+  }
+}
+
+function deleteStoredWorksheet(lessonId, matId) {
+  const { les, mat } = findStoredWorksheet(lessonId, matId);
+  if (!mat) return;
+  if (!confirm(`„${mat.title || 'KI-Arbeitsblatt'}“ endgültig aus der App löschen?\nTipp: Vorher mit „⬇️ .doc“ sichern.`)) return;
+  les.generatedMaterials = les.generatedMaterials.filter(m => m.id !== matId);
+  if (editingLessonDraft && editingLessonDraft.id === lessonId && editingLessonDraft.generatedMaterials) {
+    editingLessonDraft.generatedMaterials = editingLessonDraft.generatedMaterials.filter(m => m.id !== matId);
+    if (typeof renderLessonAttachments === 'function') renderLessonAttachments();
+  }
+  commitChange();
+  renderPlanner();
+  renderStorageModal();
+}
+
+function compactStoredWorksheets() {
+  const before = listStoredWorksheets().reduce((s, x) => s + x.size, 0);
+  (state.lessons || []).forEach(les => {
+    (les.generatedMaterials || []).forEach(mat => { mat.html = compactWorksheetHtml(mat.html); });
+  });
+  if (editingLessonDraft && editingLessonDraft.generatedMaterials) {
+    editingLessonDraft.generatedMaterials.forEach(mat => { mat.html = compactWorksheetHtml(mat.html); });
+  }
+  const after = listStoredWorksheets().reduce((s, x) => s + x.size, 0);
+  commitChange();
+  renderStorageModal();
+  showToast(before > after ? `KI-Blätter verkleinert: ${formatStorageSize(before - after)} frei.` : 'Die KI-Blätter sind bereits verkleinert.');
+}
+
+function clearAllSnapshots() {
+  if (!confirm('Alle lokalen Wiederherstellungspunkte löschen? Deine aktuellen Daten bleiben erhalten.')) return;
+  try { localStorage.removeItem(SNAPSHOTS_KEY); } catch (e) {}
+  lastSnapshotTime = Date.now(); // nicht sofort wieder einen neuen anlegen
+  if (localSaveFailed) saveLocalOnly();
+  renderSnapshotsList();
+  renderStorageModal();
+}
+
+function retryLocalSave() {
+  if (saveLocalOnly()) showToast('Gespeichert.');
+  else showToast('Immer noch kein Platz. Bitte unten aufräumen.');
+  renderStorageModal();
 }
 
 /* =========================================================
@@ -2813,7 +3076,7 @@ function saveWorksheetToLesson() {
     title,
     createdAt: toISODate(new Date()),
     summary: plainSummary,
-    html: htmlSnapshot
+    html: compactWorksheetHtml(htmlSnapshot)
   });
 
   commitChange(true);
@@ -2866,10 +3129,14 @@ function createAssessmentFromWorksheet() {
 function exportWorksheetDoc() {
   const title = document.getElementById('wsHeaderTitle').textContent.trim() || 'Arbeitsblatt';
   const content = document.getElementById('printArea').innerHTML;
+  downloadWorksheetDoc(title, content, showPoints, showSolutions);
+}
+
+function downloadWorksheetDoc(title, content, withPoints, withSolutions) {
   const docHtml = `
     <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
     <head><meta charset='utf-8'><title>${escapeHtml(title)}</title>
-    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .no-print{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}${showPoints ? '' : ' .ws-points{display:none;}'}${showSolutions ? '' : ' .ws-solution-box{display:none;}'}</style>
+    <style>body{font-family:Arial,sans-serif;} .ws-block{border:1px solid #333; padding:10px; margin-bottom:12px;} .ws-block-controls{display:none;} .no-print{display:none;} .writing-line{border-bottom:1px solid #333; height:24px;}${withPoints ? '' : ' .ws-points{display:none;}'}${withSolutions ? '' : ' .ws-solution-box{display:none;}'}</style>
     </head><body>${content}</body></html>
   `;
   const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword' });
