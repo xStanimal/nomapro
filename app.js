@@ -3162,7 +3162,7 @@ function exportJSONBackup() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'notenmanager_komplett_backup.json';
+  a.download = 'teachers-pet_komplett_backup.json';
   a.click();
   URL.revokeObjectURL(url);
 }

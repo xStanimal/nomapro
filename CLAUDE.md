@@ -1,6 +1,6 @@
-# NotenManager Pro
+# Teacher’s Pet (früher NotenManager Pro)
 
-Web-App für Lehrkräfte: Noten verwalten, Wochenplanung (Stundenplan, Unterrichtsstunden,
+Web-App für Lehrkräfte (Repo `teachers-pet`, interne Schlüssel heißen weiter `notenmanager_*` und bleiben so): Noten verwalten, Wochenplanung (Stundenplan, Unterrichtsstunden,
 Material) und KI-generierte Arbeitsblätter. Reines HTML/CSS/JS ohne Build-Schritt,
 Daten in `localStorage`, optionaler Cloud-Sync über Supabase. UI-Sprache: Deutsch.
 
